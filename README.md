@@ -26,7 +26,7 @@ docker build --file .github/flatpak.Dockerfile --output type=local,dest=dist .
 python3 build-flatpak.py --binary dist/Prasa
 ```
 
-The installer is `Prasa.flatpak` in the project root. [GitHub Actions](https://github.com/andrzejroskowicz/Prasa/actions/workflows/flatpak.yml) also builds it on every push to `main`.
+The installer is `Prasa.flatpak` in the project root. [GitHub Actions](https://github.com/andrzejroskowicz/Prasa/actions/workflows/flatpak.yml) produces both `Prasa.flatpak` and `Prasa-linux-x86_64.tar.gz` on every push to `main`. The archive contains the same executable, desktop entry and icon for Linux packagers.
 
 ## Translations
 

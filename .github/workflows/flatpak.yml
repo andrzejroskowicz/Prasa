@@ -39,10 +39,29 @@ jobs:
           ostree --repo="$repo" checkout --user-mode app/local.prasa.Reader/x86_64/stable "$RUNNER_TEMP/app"
           cmp dist/Prasa "$RUNNER_TEMP/app/files/bin/prasa"
 
+      - name: Package the same Linux build for FlatPark
+        run: |
+          archive=Prasa-linux-x86_64.tar.gz
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            -czf "$archive" -C "$RUNNER_TEMP/app/files" bin/prasa share
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/unpacked"
+          test -x "$RUNNER_TEMP/unpacked/bin/prasa"
+          cmp dist/Prasa "$RUNNER_TEMP/unpacked/bin/prasa"
+          sha256sum "$archive" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload Prasa.flatpak
         uses: actions/upload-artifact@v7
         with:
           path: Prasa.flatpak
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the Linux archive
+        uses: actions/upload-artifact@v7
+        with:
+          path: Prasa-linux-x86_64.tar.gz
           archive: false
           if-no-files-found: error
           retention-days: 30
