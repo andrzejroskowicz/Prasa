@@ -1,4 +1,4 @@
-"""Test menu zasobnika w osobnej sesji D-Bus."""
+"""Test the tray menu on a private D-Bus session."""
 
 import asyncio
 import os
@@ -18,7 +18,7 @@ async def check_menu(command):
     bus = await MessageBus().connect()
     watcher = "org.kde.StatusNotifierWatcher"
     if await bus.request_name(watcher) != RequestNameReply.PRIMARY_OWNER:
-        raise RuntimeError("Uruchom test w osobnej sesji D-Bus")
+        raise RuntimeError("Run this test in a separate D-Bus session")
     registered = asyncio.Queue()
 
     def register(message):
@@ -34,7 +34,10 @@ async def check_menu(command):
         config = Path(root) / "Prasa/Prasa.conf"
         config.parent.mkdir()
         config.write_text("[reader]\nbackground=true\nstartup=false\n")
-        # Ponowny start ma znów zarejestrować ikonę bez zmiany ustawień.
+        # A restart should register the icon again without changing the settings.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from i18n import translate
+        quit_label = translate("Quit")
         for _ in range(2):
             process = await asyncio.create_subprocess_exec(*command, env=env)
             try:
@@ -49,8 +52,8 @@ async def check_menu(command):
                 _, layout = await actions.call_get_layout(0, -1, [])
                 entries = {node.value[1]["label"].value: node.value[0]
                            for node in layout[2] if "label" in node.value[1]}
-                assert "Zamknij" in entries, entries
-                await actions.call_event(entries["Zamknij"], "clicked", Variant("i", 0), 0)
+                assert quit_label in entries, entries
+                await actions.call_event(entries[quit_label], "clicked", Variant("i", 0), 0)
                 result = await asyncio.wait_for(process.wait(), 6)
                 assert result == 0, result
                 assert "background=true" in config.read_text()
@@ -62,7 +65,7 @@ async def check_menu(command):
 
 
 class TrayTests(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("dbus-run-session"), "Brak dbus-run-session")
+    @unittest.skipUnless(shutil.which("dbus-run-session"), "dbus-run-session is missing")
     def test_quit_from_tray(self):
         subprocess.run(["dbus-run-session", "--", sys.executable, __file__, "--watcher"],
                        timeout=35, check=True)

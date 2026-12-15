@@ -1,4 +1,4 @@
-"""Import subskrypcji i pobieranie kanałów RSS oraz Atom."""
+"""Import subscriptions and download RSS and Atom feeds."""
 
 import calendar
 import hashlib
@@ -11,6 +11,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import feedparser
 
+from i18n import translate as _
+
 MAX_SIZE = 8 * 1024 * 1024
 
 
@@ -18,7 +20,7 @@ def web_url(value, base=""):
     try:
         parts = urlsplit(urljoin(base, value.strip()) if value else "")
         if parts.scheme in ("http", "https") and parts.hostname and not parts.username:
-            parts.port  # sprawdź też poprawność numeru portu
+            parts.port  # Validate the port number too.
             return urlunsplit(parts)
     except ValueError:
         pass
@@ -38,13 +40,13 @@ def opml_document(channels):
 
 def subscriptions(data):
     if len(data) > MAX_SIZE:
-        raise ValueError("Plik OPML przekracza 8 MB.")
+        raise ValueError(_("The OPML file exceeds 8 MB."))
     try:
         root = ET.fromstring(data)
     except (ET.ParseError, LookupError, ValueError) as error:
-        raise ValueError("Nie można odczytać pliku XML.") from error
+        raise ValueError(_("Could not read the XML file.")) from error
     if root.tag.split("}")[-1].lower() != "opml":
-        raise ValueError("To nie jest plik OPML.")
+        raise ValueError(_("This is not an OPML file."))
     result = {}
     for node in root.iter():
         if node.tag.split("}")[-1].lower() != "outline":
@@ -54,12 +56,12 @@ def subscriptions(data):
         if url:
             result.setdefault(url, attrs.get("title") or attrs.get("text") or "")
     if not result:
-        raise ValueError("W pliku nie znaleziono kanałów HTTP lub HTTPS.")
+        raise ValueError(_("No HTTP or HTTPS feeds were found in this file."))
     return result
 
 
 class ArticleHTML(HTMLParser):
-    """Przepuszczaj tylko proste formatowanie, bez zdalnych zasobów."""
+    """Keep basic formatting and strip remote resources."""
     tags = {"p", "h2", "h3", "h4", "strong", "em", "i", "b", "ul", "ol",
             "li", "blockquote", "pre", "code", "a", "br", "div"}
 
@@ -86,10 +88,10 @@ class ArticleHTML(HTMLParser):
 
 
 def parse_feed(data, base, icons=None):
-    # BytesIO zapobiega potraktowaniu treści odpowiedzi jako ścieżki lub URL.
+    # BytesIO keeps feedparser from treating the response as a path or URL.
     feed = feedparser.parse(io.BytesIO(data), response_headers={"content-location": base})
     if not feed.version and not feed.entries:
-        raise ValueError("Nie rozpoznano kanału RSS ani Atom.")
+        raise ValueError(_("Unrecognized RSS or Atom feed."))
     if icons is not None:
         site = web_url(feed.feed.get("link"), base) or urljoin(base, "/")
         image = feed.feed.get("image")
@@ -117,7 +119,7 @@ def parse_feed(data, base, icons=None):
         when = entry.get("published_parsed") or entry.get("updated_parsed")
         key = entry.get("id") or link or hashlib.sha256(
             (title or value).encode()).hexdigest()
-        articles.append((key, title or "Bez tytułu", link, content,
+        articles.append((key, title or _("Untitled"), link, content,
                          entry.get("author", ""), calendar.timegm(when) if when else None))
     return feed.feed.get("title", ""), articles
 
@@ -125,7 +127,7 @@ def parse_feed(data, base, icons=None):
 class WebRedirects(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not web_url(newurl):
-            raise ValueError("Niedozwolony adres przekierowania.")
+            raise ValueError(_("Redirect to an unsupported address."))
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -135,5 +137,5 @@ def download(url, icons=None):
     with build_opener(WebRedirects).open(request, timeout=12) as response:
         payload = response.read(MAX_SIZE + 1)
         if len(payload) > MAX_SIZE:
-            raise ValueError("Kanał przekracza 8 MB.")
+            raise ValueError(_("The feed exceeds 8 MB."))
         return parse_feed(payload, response.url, icons)

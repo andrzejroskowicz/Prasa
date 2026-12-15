@@ -1,4 +1,4 @@
-name: Zbuduj Flatpak
+name: Build Flatpak
 
 on:
   workflow_dispatch:
@@ -21,15 +21,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Zainstaluj narzędzia Flatpaka
+      - name: Install Flatpak tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak ostree
+          sudo apt-get install -y --no-install-recommends flatpak ostree gettext
 
-      - name: Przetestuj i zbuduj Prasę z Qt i Kirigami
+      - name: Test and build Prasa with Qt and Kirigami
         run: docker build --file .github/flatpak.Dockerfile --output type=local,dest=dist .
 
-      - name: Zbuduj i zweryfikuj instalator
+      - name: Build and verify the bundle
         run: |
           python3 build-flatpak.py --binary dist/Prasa
           repo="$RUNNER_TEMP/flatpak-repo"
@@ -39,7 +39,7 @@ jobs:
           ostree --repo="$repo" checkout --user-mode app/local.prasa.Reader/x86_64/stable "$RUNNER_TEMP/app"
           cmp dist/Prasa "$RUNNER_TEMP/app/files/bin/prasa"
 
-      - name: Udostępnij Prasa.flatpak
+      - name: Upload Prasa.flatpak
         uses: actions/upload-artifact@v7
         with:
           path: Prasa.flatpak

@@ -1,4 +1,4 @@
-"""Ikona StatusNotifierItem i natywne menu zasobnika Plasmy."""
+"""StatusNotifierItem and the native Plasma tray menu."""
 
 import asyncio
 import logging
@@ -9,15 +9,17 @@ from dbus_next.constants import PropertyAccess
 from dbus_next.service import ServiceInterface, dbus_property, method
 from PySide6.QtCore import QThread, Signal
 
+from i18n import translate as _
+
 WATCHER = "org.kde.StatusNotifierWatcher"
 ITEM_PATH = "/StatusNotifierItem"
 MENU_PATH = "/MenuBar"
 SHOW, REFRESH, SEPARATOR, QUIT = 1, 2, 3, 4
 ACTIONS = {
-    SHOW: ("Pokaż Prasę", "window-restore"),
-    REFRESH: ("Odśwież", "view-refresh"),
+    SHOW: (_("Show Prasa"), "window-restore"),
+    REFRESH: (_("Refresh"), "view-refresh"),
     SEPARATOR: None,
-    QUIT: ("Zamknij", "application-exit"),
+    QUIT: (_("Quit"), "application-exit"),
 }
 
 
@@ -118,7 +120,7 @@ class TrayItem(ServiceInterface):
 
 
 class Tray(QThread):
-    """Oddzielne połączenie D-Bus dla ikony. Akcje wykonuje główny wątek Qt."""
+    """Keep the tray on its own D-Bus connection and handle actions on the Qt thread."""
     triggered = Signal(int)
     popup = Signal(int, int)
     failed = Signal()
@@ -156,7 +158,7 @@ class Tray(QThread):
         try:
             self.loop.run_until_complete(self.serve())
         except Exception:
-            logging.exception("Nie udało się uruchomić ikony zasobnika")
+            logging.exception(_("Could not start the system tray icon"))
             self.failed.emit()
         finally:
             self.loop.close()

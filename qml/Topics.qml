@@ -56,7 +56,7 @@ Rectangle {
             IconButton { visible: pane.showRefresh; action: pane.refreshAction }
             IconButton { visible: pane.showSettings; action: pane.settingsAction }
             IconButton {
-                text: "Szukaj w tytułach (Ctrl+F)"
+                text: pane.reader.i18n("Search titles (Ctrl+F)")
                 icon.name: "edit-find"
                 onClicked: search.visible ? pane.closeSearch() : pane.find()
             }
@@ -68,13 +68,13 @@ Rectangle {
             visible: false
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
-            placeholderText: "Szukaj w tytułach…"
+            placeholderText: pane.reader.i18n("Search titles…")
             onTextChanged: {
                 if (text.trim() !== pane.reader.view.query)
                     pane.reader.search(text)
             }
             onAccepted: {
-                // Przycisk czyszczenia w Kirigami także wysyła accepted.
+                // The Kirigami clear button also emits accepted.
                 if (!text.trim() || list.count === 0)
                     return
                 pane.focusList()
@@ -204,13 +204,13 @@ Rectangle {
                 visible: list.count === 0
                 text: {
                     const v = pane.reader.view
-                    if (v.empty) return "Brak kanałów"
-                    if (v.query) return "Brak pasujących tytułów"
-                    if (pane.reader.busy) return "Pobieranie artykułów…"
-                    if (v.error) return "Błąd odświeżania"
-                    if (v.scope === "unread") return "Wszystko przeczytane"
-                    if (v.scope === "saved") return "Brak zapisanych artykułów"
-                    return "Brak artykułów"
+                    if (v.empty) return pane.reader.i18n("No feeds")
+                    if (v.query) return pane.reader.i18n("No matching titles")
+                    if (pane.reader.busy) return pane.reader.i18n("Fetching articles…")
+                    if (v.error) return pane.reader.i18n("Refresh failed")
+                    if (v.scope === "unread") return pane.reader.i18n("All caught up")
+                    if (v.scope === "saved") return pane.reader.i18n("No saved articles")
+                    return pane.reader.i18n("No articles")
                 }
                 explanation: pane.reader.view.error
                 helpfulAction: pane.reader.view.empty && pane.showRefresh ? pane.sidebarAction : null

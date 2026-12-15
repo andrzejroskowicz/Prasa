@@ -1,4 +1,4 @@
-"""Integracja z ustawieniami kolorów, czcionek i ikon Plasmy."""
+"""Apply Plasma’s color scheme, fonts and icons."""
 
 import os
 import sys
@@ -44,8 +44,8 @@ def apply_colors(app, path, refresh=False):
             if len(rgb) == 3 and all(0 <= n <= 255 for n in rgb):
                 palette.setColor(role, QColor(*rgb))
     if refresh:
-        # KColorScheme pamięta schemat według ścieżki. Nowy plik z samymi
-        # kolorami odświeża również elementy Kirigami przy zmianie akcentu.
+        # KColorScheme caches schemes by path. A fresh file also updates
+        # Kirigami controls when the accent color changes.
         scheme = ConfigParser(interpolation=None)
         scheme.optionxform = str
         for group in config.sections():
@@ -88,7 +88,7 @@ def configure_style(app):
     if not getattr(sys, "frozen", False):
         return
 
-    # Paczka ma własne Qt. Nie wczytujemy wtyczek innej wersji Qt z systemu.
+    # Avoid loading incompatible system plugins into the bundled Qt.
     app.setStyle("Breeze")
     config = Path(QStandardPaths.writableLocation(QStandardPaths.GenericConfigLocation))
     if FLATPAK:

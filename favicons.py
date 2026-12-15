@@ -1,4 +1,4 @@
-"""Ikony z kanałów i ich witryn. Do QML trafiają wyłącznie małe, lokalne PNG."""
+"""Fetch feed and website icons. Only small local PNG files reach QML."""
 
 import hashlib
 import time
@@ -40,7 +40,7 @@ def candidates(site, icon, logo, stopping):
     if stopping.is_set():
         return
     try:
-        # Niektóre witryny podają ikonę tylko w nagłówku HTML.
+        # Some sites only declare the icon in the HTML head.
         request = Request(site, headers={"User-Agent": "Prasa/1.0", "Accept": "text/html"})
         with build_opener(WebRedirects).open(request, timeout=4) as response:
             if response.headers.get_content_type() == "text/html":
@@ -111,7 +111,7 @@ class IconFetch(QRunnable):
                 success = (file.open(QIODevice.WriteOnly) and image.save(file, "PNG")
                            and file.commit())
         except Exception:
-            # Nieudana próba nie wpływa na odświeżanie samych artykułów.
+            # An icon failure should not interrupt the article refresh.
             pass
         finally:
             if not success and not self.stopping.is_set():

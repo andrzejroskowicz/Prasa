@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Buduje instalator z gotowego, przenośnego programu. Nie instaluje aplikacji."""
+"""Build a Flatpak bundle from the portable Prasa executable."""
 
 import argparse
 import shutil
@@ -25,18 +25,16 @@ def build(binary, output):
             f"sdk=org.freedesktop.Sdk/{ARCH}/{RUNTIME}\n")
         shutil.copy(binary, files / "bin/prasa")
         shutil.copy(ROOT / "Prasa.png", files / f"share/icons/hicolor/128x128/apps/{APP}.png")
-        (files / f"share/applications/{APP}.desktop").write_text(
-            f"""[Desktop Entry]
-Type=Application
-Name=Prasa
-GenericName=Czytnik RSS
-Comment=Czytaj wiadomości z kanałów RSS i Atom
-Icon={APP}
-Exec=prasa
-Terminal=false
-Categories=Network;News;Qt;
-Keywords=RSS;Atom;OPML;
-""")
+        translations = Path(directory) / "po"
+        translations.mkdir()
+        languages = []
+        for po in sorted((ROOT / "po").glob("*.po")):
+            languages.append(po.stem)
+            shutil.copyfile(po, translations / po.name)
+        (translations / "LINGUAS").write_text(" ".join(languages) + "\n")
+        subprocess.run(["msgfmt", "--desktop", "--template", ROOT / "po/Prasa.desktop.in",
+                        "-d", translations, "-o", files / f"share/applications/{APP}.desktop"],
+                       check=True)
         subprocess.run(["flatpak", "build-finish", "--command=prasa", "--share=network",
                         "--socket=wayland", "--socket=fallback-x11", "--share=ipc", "--device=dri",
                         "--talk-name=org.kde.StatusNotifierWatcher",

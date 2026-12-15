@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Prasa
+GenericName=RSS Reader
+Comment=Read news from RSS and Atom feeds
+Icon=local.prasa.Reader
+Exec=prasa
+Terminal=false
+Categories=Network;News;Qt;
+Keywords=RSS;Atom;OPML;

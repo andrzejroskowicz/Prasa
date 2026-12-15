@@ -19,6 +19,7 @@ from desktop import apply_colors, configure_style
 from feeds import parse_feed, subscriptions
 from favicons import read_icon
 from library import Library
+from i18n import translate
 from session import import_previous_library, library_path, writable_database
 from prasa import QDesktopServices, Reader, load_window
 
@@ -118,7 +119,7 @@ class DataTests(unittest.TestCase):
                     try:
                         target.chmod(0o500 if readonly_folder else 0o400)
                         if os.access(target, os.W_OK):
-                            self.skipTest("Użytkownik może zapisywać mimo ograniczeń trybu pliku")
+                            self.skipTest("User can write despite the file mode")
                         self.assertFalse(writable_database(source))
                         dest = library_path(directory)
                         self.assertNotEqual(dest, source)
@@ -189,7 +190,7 @@ class WindowTests(unittest.TestCase):
         self.db.db.close()
 
     def find(self, name):
-        # Wyszukaj w QML, żeby nie tworzyć w Pythonie obiektów dla każdej kontrolki KDE.
+        # Search in QML to avoid wrapping every KDE control in Python.
         search = self.engine.evaluate("""
             (function find(item, name) {
                 if (!item.visible) return null
@@ -253,9 +254,9 @@ class WindowTests(unittest.TestCase):
             self.assertFalse(reader.busy)
             self.assertFalse(reader.periodic)
             self.assertFalse(reader.notifying)
-            self.assertEqual(reader.progress, "Błąd bazy danych")
+            self.assertEqual(reader.progress, translate("Database error"))
             self.assertEqual(len(messages), 1)
-            self.assertIn("tylko do odczytu", messages[0])
+            self.assertEqual(messages[0], translate("The database is read-only. Quit Prasa and reopen it."))
             self.assertFalse(notices)
             self.db.db.execute("PRAGMA query_only=OFF")
             reader.refresh()
@@ -264,7 +265,7 @@ class WindowTests(unittest.TestCase):
                 reader.received(feed, "", [("a", "Dodany", "", "", "", None)], "", None)
             self.assertFalse(reader.busy)
             self.assertEqual(notices, [(10, 10)])
-            self.assertTrue(reader.progress.startswith("Odświeżono"))
+            self.assertTrue(reader.progress.startswith(translate("Refreshed at {time}").split("{time}")[0]))
 
     def test_partial_refresh_reports_only_committed_articles(self):
         reader = self.reader
@@ -279,7 +280,7 @@ class WindowTests(unittest.TestCase):
             self.db.db.execute("PRAGMA query_only=ON")
             reader.received(other, "", rows, "", None)
         self.assertFalse(reader.busy)
-        self.assertEqual(reader.progress, "Błąd bazy danych")
+        self.assertEqual(reader.progress, translate("Database error"))
         self.assertEqual(notices, [(1, 1)])
         self.assertEqual(len(self.db.headlines(self.channel)), 4)
         self.assertEqual(len(self.db.headlines(other)), 3)
@@ -351,9 +352,9 @@ class WindowTests(unittest.TestCase):
             QTest.qWait(100)
             self.assertEqual(self.reader.story["title"], "Drugi")
             self.assertIsNone(self.find("topics"))
-            self.click("leading-Podgląd")
+            self.click("leading-" + translate("Preview"))
             QTest.qWait(100)
-            self.click("leading-Wszystkie artykuły")
+            self.click("leading-" + translate("All Articles"))
             QTest.qWait(350)
             self.click("scope-unread")
             QTest.qWait(350)
@@ -489,7 +490,7 @@ class WindowTests(unittest.TestCase):
         QTest.qWait(120)
         action = self.find("mark-read")
         self.assertIsNotNone(action)
-        self.assertEqual(action.property("text").toString(), "Oznacz wszystkie jako przeczytane")
+        self.assertEqual(action.property("text").toString(), translate("Mark All as Read"))
         if choose and action.property("enabled").toBool():
             self.click("mark-read")
         else:

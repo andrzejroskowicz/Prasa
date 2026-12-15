@@ -1,0 +1,366 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the Prasa package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Prasa stable\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 10:16+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: feeds.py:43
+msgid "The OPML file exceeds 8 MB."
+msgstr ""
+
+#: feeds.py:47
+msgid "Could not read the XML file."
+msgstr ""
+
+#: feeds.py:49
+msgid "This is not an OPML file."
+msgstr ""
+
+#: feeds.py:59
+msgid "No HTTP or HTTPS feeds were found in this file."
+msgstr ""
+
+#: feeds.py:94
+msgid "Unrecognized RSS or Atom feed."
+msgstr ""
+
+#: feeds.py:122
+msgid "Untitled"
+msgstr ""
+
+#: feeds.py:130
+msgid "Redirect to an unsupported address."
+msgstr ""
+
+#: feeds.py:140
+msgid "The feed exceeds 8 MB."
+msgstr ""
+
+#: prasa.py:41
+msgid "Download failed"
+msgstr ""
+
+#: prasa.py:52
+msgid "Yesterday"
+msgstr ""
+
+#: prasa.py:194
+#, python-brace-format
+msgid "Refreshing… ({count})"
+msgstr ""
+
+#: prasa.py:212 qml/Sidebar.qml:129
+msgid "All Articles"
+msgstr ""
+
+#: prasa.py:212 qml/Sidebar.qml:130
+msgid "Unread"
+msgstr ""
+
+#: prasa.py:213 qml/Sidebar.qml:131
+msgid "Saved"
+msgstr ""
+
+#: prasa.py:279
+msgid "Could not open the browser."
+msgstr ""
+
+#: prasa.py:317
+msgid "Choose a local OPML file."
+msgstr ""
+
+#: prasa.py:322
+#, python-brace-format
+msgid "Could not save the OPML file. {error}"
+msgstr ""
+
+#: prasa.py:324
+#, python-brace-format
+msgid "Feeds exported: {count}"
+msgstr ""
+
+#: prasa.py:333
+msgid "These feeds are already on the list."
+msgstr ""
+
+#: prasa.py:373
+msgid "The database is read-only. Quit Prasa and reopen it."
+msgstr ""
+
+#: prasa.py:374
+#, python-brace-format
+msgid "Database error: {error}"
+msgstr ""
+
+#: prasa.py:408
+msgid "Database error"
+msgstr ""
+
+#: prasa.py:412
+#, python-brace-format
+msgid "Feed errors ({count})"
+msgstr ""
+
+#: prasa.py:413
+#, python-brace-format
+msgid "Refreshed at {time}"
+msgstr ""
+
+#: prasa.py:423
+msgid "Could not load the Kirigami interface."
+msgstr ""
+
+#: prasa.py:445
+#, python-brace-format
+msgid "Could not open the library. {error}"
+msgstr ""
+
+#: session.py:84
+#, python-brace-format
+msgid "Cannot write to {path}"
+msgstr ""
+
+#: session.py:176
+msgid "Refresh RSS feeds after the Prasa window closes."
+msgstr ""
+
+#: session.py:227
+msgid "Prasa cannot run in the background. Check its permissions."
+msgstr ""
+
+#: session.py:271
+#, python-brace-format
+msgid "New articles: {count} • Feeds: {channels}"
+msgstr ""
+
+#: tray.py:19
+msgid "Show Prasa"
+msgstr ""
+
+#: tray.py:20
+msgid "Refresh"
+msgstr ""
+
+#: tray.py:22
+msgid "Quit"
+msgstr ""
+
+#: tray.py:161
+msgid "Could not start the system tray icon"
+msgstr ""
+
+#: qml/Main.qml:53 qml/Main.qml:239
+msgid "Add Feed"
+msgstr ""
+
+#: qml/Main.qml:63 qml/Main.qml:220
+msgid "Import OPML"
+msgstr ""
+
+#: qml/Main.qml:73 qml/Main.qml:230
+msgid "Export OPML"
+msgstr ""
+
+#: qml/Main.qml:81
+msgid "Refresh All Feeds"
+msgstr ""
+
+#: qml/Main.qml:99
+msgid "Hide Feeds"
+msgstr ""
+
+#: qml/Main.qml:99
+msgid "Show Feeds"
+msgstr ""
+
+#: qml/Main.qml:113 qml/Preferences.qml:10
+msgid "Settings"
+msgstr ""
+
+#: qml/Main.qml:123
+msgid "Back to List"
+msgstr ""
+
+#: qml/Main.qml:221
+msgid "OPML files"
+msgstr ""
+
+#: qml/Main.qml:221
+msgid "All files"
+msgstr ""
+
+#: qml/Main.qml:232
+msgid "OPML file"
+msgstr ""
+
+#: qml/Main.qml:260
+msgid "RSS or Atom feed URL"
+msgstr ""
+
+#: qml/Main.qml:266
+msgid "Enter an HTTP or HTTPS URL."
+msgstr ""
+
+#: qml/Main.qml:271
+msgid "Add"
+msgstr ""
+
+#: qml/Main.qml:276 qml/Preferences.qml:85 qml/Sidebar.qml:262
+msgid "Cancel"
+msgstr ""
+
+#: qml/Preferences.qml:36
+msgid "Refresh on startup"
+msgstr ""
+
+#: qml/Preferences.qml:42
+msgid "Refresh every 15 minutes"
+msgstr ""
+
+#: qml/Preferences.qml:51
+msgid "Notify me about new articles"
+msgstr ""
+
+#: qml/Preferences.qml:57
+msgid "Keep running after closing the window"
+msgstr ""
+
+#: qml/Preferences.qml:71
+msgid ""
+"You’ll get one notification per refresh, only when there are new articles."
+msgstr ""
+
+#: qml/Preferences.qml:72
+msgid ""
+"When Prasa is running in the background, reopen it from the system tray or "
+"the application menu."
+msgstr ""
+
+#: qml/Preferences.qml:76
+msgid "Done"
+msgstr ""
+
+#: qml/Preview.qml:23
+msgid "Preview"
+msgstr ""
+
+#: qml/Preview.qml:27
+msgid "Remove from Saved (Ctrl+D)"
+msgstr ""
+
+#: qml/Preview.qml:27
+msgid "Save Article (Ctrl+D)"
+msgstr ""
+
+#: qml/Preview.qml:33
+msgid "Open in Browser"
+msgstr ""
+
+#: qml/Preview.qml:47
+msgid "Welcome to Prasa"
+msgstr ""
+
+#: qml/Preview.qml:47
+msgid "Select an article"
+msgstr ""
+
+#: qml/Preview.qml:49
+msgid "Enter an RSS or Atom feed URL or import an OPML file."
+msgstr ""
+
+#: qml/Preview.qml:50
+msgid "Click a title in the list or use the ↑ and ↓ keys."
+msgstr ""
+
+#: qml/Preview.qml:128
+msgid "This feed does not include the article text."
+msgstr ""
+
+#: qml/Sidebar.qml:139
+msgid "Feeds"
+msgstr ""
+
+#: qml/Sidebar.qml:220
+msgid "Import"
+msgstr ""
+
+#: qml/Sidebar.qml:221
+msgid "Export"
+msgstr ""
+
+#: qml/Sidebar.qml:233
+msgid "Mark All as Read"
+msgstr ""
+
+#: qml/Sidebar.qml:240
+msgid "Remove Feed…"
+msgstr ""
+
+#: qml/Sidebar.qml:249
+msgid "Remove Feed"
+msgstr ""
+
+#: qml/Sidebar.qml:250
+msgid "Remove “%1” and all its articles?"
+msgstr ""
+
+#: qml/Sidebar.qml:254
+msgid "Remove"
+msgstr ""
+
+#: qml/Topics.qml:59
+msgid "Search titles (Ctrl+F)"
+msgstr ""
+
+#: qml/Topics.qml:71
+msgid "Search titles…"
+msgstr ""
+
+#: qml/Topics.qml:207
+msgid "No feeds"
+msgstr ""
+
+#: qml/Topics.qml:208
+msgid "No matching titles"
+msgstr ""
+
+#: qml/Topics.qml:209
+msgid "Fetching articles…"
+msgstr ""
+
+#: qml/Topics.qml:210
+msgid "Refresh failed"
+msgstr ""
+
+#: qml/Topics.qml:211
+msgid "All caught up"
+msgstr ""
+
+#: qml/Topics.qml:212
+msgid "No saved articles"
+msgstr ""
+
+#: qml/Topics.qml:213
+msgid "No articles"
+msgstr ""
+
+#: po/Prasa.desktop.in:4
+msgid "RSS Reader"
+msgstr ""
+
+#: po/Prasa.desktop.in:5
+msgid "Read news from RSS and Atom feeds"
+msgstr ""

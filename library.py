@@ -1,4 +1,4 @@
-"""Biblioteka SQLite. Zapisy wykonywane są w wątku interfejsu."""
+"""SQLite library. Writes run on the UI thread."""
 
 import sqlite3
 import time

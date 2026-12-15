@@ -126,9 +126,9 @@ Rectangle {
         Column {
             Layout.topMargin: Kirigami.Units.smallSpacing
             Layout.fillWidth: true
-            Channel { scope: "all"; title: "Wszystkie artykuły"; glyph: "view-list-details" }
-            Channel { scope: "unread"; title: "Nieprzeczytane"; glyph: "mail-unread"; count: side.reader.view.unread }
-            Channel { scope: "saved"; title: "Zapisane"; glyph: "bookmarks" }
+            Channel { scope: "all"; title: side.reader.i18n("All Articles"); glyph: "view-list-details" }
+            Channel { scope: "unread"; title: side.reader.i18n("Unread"); glyph: "mail-unread"; count: side.reader.view.unread }
+            Channel { scope: "saved"; title: side.reader.i18n("Saved"); glyph: "bookmarks" }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -136,7 +136,7 @@ Rectangle {
             Layout.leftMargin: Kirigami.Units.largeSpacing * 1.5
             Layout.rightMargin: Kirigami.Units.largeSpacing
             Kirigami.Heading {
-                text: "Kanały"
+                text: side.reader.i18n("Feeds")
                 level: 4
                 font.weight: Font.DemiBold
                 Layout.fillWidth: true
@@ -207,7 +207,8 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredWidth: 1
-                text: files.compact ? action.text.split(" ")[0] : action.text
+                required property string shortText
+                text: files.compact ? shortText : action.text
                 Accessible.name: action.text
                 display: files.buttonWidth >= labelSize.advanceWidth + (files.compact ? -6 : 40)
                          ? QQC.AbstractButton.TextBesideIcon : QQC.AbstractButton.TextOnly
@@ -216,8 +217,8 @@ Rectangle {
                 QQC.ToolTip.text: action.text + " (" + action.shortcut + ")"
                 QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
-            FileButton { objectName: "import"; action: side.importAction }
-            FileButton { objectName: "export"; action: side.exportAction }
+            FileButton { objectName: "import"; action: side.importAction; shortText: side.reader.i18n("Import") }
+            FileButton { objectName: "export"; action: side.exportAction; shortText: side.reader.i18n("Export") }
         }
     }
     QQC.Menu {
@@ -229,14 +230,14 @@ Rectangle {
         readonly property bool singleFeed: Number(scope) > 0
         QQC.MenuItem {
             objectName: "mark-read"
-            text: "Oznacz wszystkie jako przeczytane"
+            text: side.reader.i18n("Mark All as Read")
             icon.name: "mail-mark-read"
             enabled: context.hasUnread
             onTriggered: side.reader.markRead(context.scope)
         }
         QQC.MenuSeparator { visible: context.singleFeed; height: visible ? implicitHeight : 0 }
         QQC.MenuItem {
-            text: "Usuń kanał…"
+            text: side.reader.i18n("Remove Feed…")
             icon.name: "edit-delete"
             visible: context.singleFeed
             height: visible ? implicitHeight : 0
@@ -245,12 +246,12 @@ Rectangle {
     }
     Kirigami.PromptDialog {
         id: removeDialog
-        title: "Usuń kanał"
-        subtitle: "Usunąć kanał „" + context.feedTitle + "” wraz z jego artykułami?"
+        title: side.reader.i18n("Remove Feed")
+        subtitle: side.reader.i18n("Remove “%1” and all its articles?").arg(context.feedTitle)
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
             Kirigami.Action {
-                text: "Usuń"
+                text: side.reader.i18n("Remove")
                 icon.name: "edit-delete"
                 onTriggered: {
                     side.reader.removeFeed(Number(context.scope))
@@ -258,7 +259,7 @@ Rectangle {
                 }
             },
             Kirigami.Action {
-                text: "Anuluj"
+                text: side.reader.i18n("Cancel")
                 icon.name: "dialog-cancel"
                 onTriggered: removeDialog.close()
             }

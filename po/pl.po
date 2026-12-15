@@ -1,0 +1,364 @@
+# Polish translations for Prasa.
+msgid ""
+msgstr ""
+"Project-Id-Version: Prasa\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 10:16+0100\n"
+"PO-Revision-Date: 2026-12-15 10:00+0100\n"
+"Last-Translator: Prasa contributors\n"
+"Language-Team: Polish\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 "
+"|| n%100>14) ? 1 : 2);\n"
+
+#: feeds.py:43
+msgid "The OPML file exceeds 8 MB."
+msgstr "Plik OPML przekracza 8 MB."
+
+#: feeds.py:47
+msgid "Could not read the XML file."
+msgstr "Nie można odczytać pliku XML."
+
+#: feeds.py:49
+msgid "This is not an OPML file."
+msgstr "To nie jest plik OPML."
+
+#: feeds.py:59
+msgid "No HTTP or HTTPS feeds were found in this file."
+msgstr "W pliku nie znaleziono kanałów HTTP lub HTTPS."
+
+#: feeds.py:94
+msgid "Unrecognized RSS or Atom feed."
+msgstr "Nie rozpoznano kanału RSS ani Atom."
+
+#: feeds.py:122
+msgid "Untitled"
+msgstr "Bez tytułu"
+
+#: feeds.py:130
+msgid "Redirect to an unsupported address."
+msgstr "Niedozwolony adres przekierowania."
+
+#: feeds.py:140
+msgid "The feed exceeds 8 MB."
+msgstr "Kanał przekracza 8 MB."
+
+#: prasa.py:41
+msgid "Download failed"
+msgstr "Błąd pobierania"
+
+#: prasa.py:52
+msgid "Yesterday"
+msgstr "Wczoraj"
+
+#: prasa.py:194
+#, python-brace-format
+msgid "Refreshing… ({count})"
+msgstr "Odświeżanie… ({count})"
+
+#: prasa.py:212 qml/Sidebar.qml:129
+msgid "All Articles"
+msgstr "Wszystkie artykuły"
+
+#: prasa.py:212 qml/Sidebar.qml:130
+msgid "Unread"
+msgstr "Nieprzeczytane"
+
+#: prasa.py:213 qml/Sidebar.qml:131
+msgid "Saved"
+msgstr "Zapisane"
+
+#: prasa.py:279
+msgid "Could not open the browser."
+msgstr "Nie udało się otworzyć przeglądarki."
+
+#: prasa.py:317
+msgid "Choose a local OPML file."
+msgstr "Wybierz lokalny plik OPML."
+
+#: prasa.py:322
+#, python-brace-format
+msgid "Could not save the OPML file. {error}"
+msgstr "Nie udało się zapisać OPML. {error}"
+
+#: prasa.py:324
+#, python-brace-format
+msgid "Feeds exported: {count}"
+msgstr "Wyeksportowano kanały ({count})."
+
+#: prasa.py:333
+msgid "These feeds are already on the list."
+msgstr "Kanały są już na liście."
+
+#: prasa.py:373
+msgid "The database is read-only. Quit Prasa and reopen it."
+msgstr "Baza jest tylko do odczytu. Zamknij Prasę i uruchom ją ponownie."
+
+#: prasa.py:374
+#, python-brace-format
+msgid "Database error: {error}"
+msgstr "Błąd bazy danych: {error}"
+
+#: prasa.py:408
+msgid "Database error"
+msgstr "Błąd bazy danych"
+
+#: prasa.py:412
+#, python-brace-format
+msgid "Feed errors ({count})"
+msgstr "Błędy kanałów ({count})"
+
+#: prasa.py:413
+#, python-brace-format
+msgid "Refreshed at {time}"
+msgstr "Odświeżono o {time}"
+
+#: prasa.py:423
+msgid "Could not load the Kirigami interface."
+msgstr "Nie udało się załadować interfejsu Kirigami."
+
+#: prasa.py:445
+#, python-brace-format
+msgid "Could not open the library. {error}"
+msgstr "Nie udało się otworzyć biblioteki. {error}"
+
+#: session.py:84
+#, python-brace-format
+msgid "Cannot write to {path}"
+msgstr "Brak możliwości zapisu do {path}"
+
+#: session.py:176
+msgid "Refresh RSS feeds after the Prasa window closes."
+msgstr "Odświeżanie kanałów RSS po zamknięciu okna Prasy."
+
+#: session.py:227
+msgid "Prasa cannot run in the background. Check its permissions."
+msgstr "Praca w tle jest niedostępna. Sprawdź uprawnienia aplikacji."
+
+#: session.py:271
+#, python-brace-format
+msgid "New articles: {count} • Feeds: {channels}"
+msgstr "Nowe artykuły: {count} • Kanały: {channels}"
+
+#: tray.py:19
+msgid "Show Prasa"
+msgstr "Pokaż Prasę"
+
+#: tray.py:20
+msgid "Refresh"
+msgstr "Odśwież"
+
+#: tray.py:22
+msgid "Quit"
+msgstr "Zamknij"
+
+#: tray.py:161
+msgid "Could not start the system tray icon"
+msgstr "Nie udało się uruchomić ikony zasobnika"
+
+#: qml/Main.qml:53 qml/Main.qml:239
+msgid "Add Feed"
+msgstr "Dodaj kanał"
+
+#: qml/Main.qml:63 qml/Main.qml:220
+msgid "Import OPML"
+msgstr "Importuj OPML"
+
+#: qml/Main.qml:73 qml/Main.qml:230
+msgid "Export OPML"
+msgstr "Eksportuj OPML"
+
+#: qml/Main.qml:81
+msgid "Refresh All Feeds"
+msgstr "Odśwież wszystkie kanały"
+
+#: qml/Main.qml:99
+msgid "Hide Feeds"
+msgstr "Ukryj kanały"
+
+#: qml/Main.qml:99
+msgid "Show Feeds"
+msgstr "Pokaż kanały"
+
+#: qml/Main.qml:113 qml/Preferences.qml:10
+msgid "Settings"
+msgstr "Ustawienia"
+
+#: qml/Main.qml:123
+msgid "Back to List"
+msgstr "Wróć do listy"
+
+#: qml/Main.qml:221
+msgid "OPML files"
+msgstr "Pliki OPML"
+
+#: qml/Main.qml:221
+msgid "All files"
+msgstr "Wszystkie pliki"
+
+#: qml/Main.qml:232
+msgid "OPML file"
+msgstr "Plik OPML"
+
+#: qml/Main.qml:260
+msgid "RSS or Atom feed URL"
+msgstr "Adres URL kanału RSS lub Atom"
+
+#: qml/Main.qml:266
+msgid "Enter an HTTP or HTTPS URL."
+msgstr "Podaj adres z http:// lub https://."
+
+#: qml/Main.qml:271
+msgid "Add"
+msgstr "Dodaj"
+
+#: qml/Main.qml:276 qml/Preferences.qml:85 qml/Sidebar.qml:262
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: qml/Preferences.qml:36
+msgid "Refresh on startup"
+msgstr "Odświeżaj przy uruchomieniu"
+
+#: qml/Preferences.qml:42
+msgid "Refresh every 15 minutes"
+msgstr "Odświeżaj co 15 minut"
+
+#: qml/Preferences.qml:51
+msgid "Notify me about new articles"
+msgstr "Powiadamiaj o nowych artykułach"
+
+#: qml/Preferences.qml:57
+msgid "Keep running after closing the window"
+msgstr "Po zamknięciu działaj w tle"
+
+#: qml/Preferences.qml:71
+msgid ""
+"You’ll get one notification per refresh, only when there are new articles."
+msgstr "Jedno powiadomienie po odświeżeniu, tylko gdy są nowe artykuły."
+
+#: qml/Preferences.qml:72
+msgid ""
+"When Prasa is running in the background, reopen it from the system tray or "
+"the application menu."
+msgstr ""
+"Gdy Prasa działa w tle, okno przywrócisz z zasobnika lub z menu aplikacji."
+
+#: qml/Preferences.qml:76
+msgid "Done"
+msgstr "Gotowe"
+
+#: qml/Preview.qml:23
+msgid "Preview"
+msgstr "Podgląd"
+
+#: qml/Preview.qml:27
+msgid "Remove from Saved (Ctrl+D)"
+msgstr "Usuń z zapisanych (Ctrl+D)"
+
+#: qml/Preview.qml:27
+msgid "Save Article (Ctrl+D)"
+msgstr "Zapisz artykuł (Ctrl+D)"
+
+#: qml/Preview.qml:33
+msgid "Open in Browser"
+msgstr "Otwórz w przeglądarce"
+
+#: qml/Preview.qml:47
+msgid "Welcome to Prasa"
+msgstr "Witaj w Prasie"
+
+#: qml/Preview.qml:47
+msgid "Select an article"
+msgstr "Wybierz artykuł"
+
+#: qml/Preview.qml:49
+msgid "Enter an RSS or Atom feed URL or import an OPML file."
+msgstr "Podaj adres kanału RSS lub Atom albo zaimportuj plik OPML."
+
+#: qml/Preview.qml:50
+msgid "Click a title in the list or use the ↑ and ↓ keys."
+msgstr "Kliknij tytuł na liście lub użyj strzałek ↑ i ↓."
+
+#: qml/Preview.qml:128
+msgid "This feed does not include the article text."
+msgstr "Ten kanał nie udostępnia treści artykułu."
+
+#: qml/Sidebar.qml:139
+msgid "Feeds"
+msgstr "Kanały"
+
+#: qml/Sidebar.qml:220
+msgid "Import"
+msgstr "Importuj"
+
+#: qml/Sidebar.qml:221
+msgid "Export"
+msgstr "Eksportuj"
+
+#: qml/Sidebar.qml:233
+msgid "Mark All as Read"
+msgstr "Oznacz wszystkie jako przeczytane"
+
+#: qml/Sidebar.qml:240
+msgid "Remove Feed…"
+msgstr "Usuń kanał…"
+
+#: qml/Sidebar.qml:249
+msgid "Remove Feed"
+msgstr "Usuń kanał"
+
+#: qml/Sidebar.qml:250
+msgid "Remove “%1” and all its articles?"
+msgstr "Usunąć kanał „%1” wraz z jego artykułami?"
+
+#: qml/Sidebar.qml:254
+msgid "Remove"
+msgstr "Usuń"
+
+#: qml/Topics.qml:59
+msgid "Search titles (Ctrl+F)"
+msgstr "Szukaj w tytułach (Ctrl+F)"
+
+#: qml/Topics.qml:71
+msgid "Search titles…"
+msgstr "Szukaj w tytułach…"
+
+#: qml/Topics.qml:207
+msgid "No feeds"
+msgstr "Brak kanałów"
+
+#: qml/Topics.qml:208
+msgid "No matching titles"
+msgstr "Brak pasujących tytułów"
+
+#: qml/Topics.qml:209
+msgid "Fetching articles…"
+msgstr "Pobieranie artykułów…"
+
+#: qml/Topics.qml:210
+msgid "Refresh failed"
+msgstr "Błąd odświeżania"
+
+#: qml/Topics.qml:211
+msgid "All caught up"
+msgstr "Wszystko przeczytane"
+
+#: qml/Topics.qml:212
+msgid "No saved articles"
+msgstr "Brak zapisanych artykułów"
+
+#: qml/Topics.qml:213
+msgid "No articles"
+msgstr "Brak artykułów"
+
+#: po/Prasa.desktop.in:4
+msgid "RSS Reader"
+msgstr "Czytnik RSS"
+
+#: po/Prasa.desktop.in:5
+msgid "Read news from RSS and Atom feeds"
+msgstr "Czytaj wiadomości z kanałów RSS i Atom"

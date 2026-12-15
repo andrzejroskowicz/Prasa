@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 Kirigami.PromptDialog {
     id: dialog
     required property var reader
-    title: "Ustawienia"
+    title: dialog.reader.i18n("Settings")
     preferredWidth: Kirigami.Units.gridUnit * 24
     standardButtons: Kirigami.Dialog.NoButton
     onAboutToShow: {
@@ -33,13 +33,13 @@ Kirigami.PromptDialog {
     Option {
         id: startup
         objectName: "startup"
-        text: "Odświeżaj przy uruchomieniu"
+        text: dialog.reader.i18n("Refresh on startup")
     }
     Option {
         id: automatic
         objectName: "automatic"
         property bool requested
-        text: "Odświeżaj co 15 minut"
+        text: dialog.reader.i18n("Refresh every 15 minutes")
         checked: requested || notifications.checked
         enabled: !notifications.checked
         onToggled: requested = checked
@@ -48,13 +48,13 @@ Kirigami.PromptDialog {
     Option {
         id: notifications
         objectName: "notifications"
-        text: "Powiadamiaj o nowych artykułach"
+        text: dialog.reader.i18n("Notify me about new articles")
     }
     Option {
         id: background
         objectName: "background"
         property bool requested
-        text: "Po zamknięciu działaj w tle"
+        text: dialog.reader.i18n("Keep running after closing the window")
         checked: requested || notifications.checked
         enabled: !notifications.checked
         onToggled: requested = checked
@@ -68,12 +68,12 @@ Kirigami.PromptDialog {
         font: Kirigami.Theme.smallFont
         opacity: 0.85
         text: notifications.checked
-              ? "Jedno powiadomienie po odświeżeniu, tylko gdy są nowe artykuły."
-              : "Gdy Prasa działa w tle, okno przywrócisz z zasobnika lub z menu aplikacji."
+              ? dialog.reader.i18n("You’ll get one notification per refresh, only when there are new articles.")
+              : dialog.reader.i18n("When Prasa is running in the background, reopen it from the system tray or the application menu.")
     }
     customFooterActions: [
         Kirigami.Action {
-            text: "Gotowe"
+            text: dialog.reader.i18n("Done")
             icon.name: "dialog-ok"
             onTriggered: {
                 dialog.close()
@@ -82,7 +82,7 @@ Kirigami.PromptDialog {
             }
         },
         Kirigami.Action {
-            text: "Anuluj"
+            text: dialog.reader.i18n("Cancel")
             icon.name: "dialog-cancel"
             onTriggered: dialog.close()
         }

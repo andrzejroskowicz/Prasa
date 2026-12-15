@@ -1,8 +1,8 @@
 FROM archlinux:base AS build
 
-# Biblioteki Qt, PySide6 i moduły QML muszą pochodzić ze zgodnych wydań.
+# Install Qt, PySide6 and the QML modules from the same distribution.
 RUN pacman -Syu --noconfirm --needed \
-    binutils dbus python-pip pyside6 python-feedparser python-dbus-next \
+    binutils dbus gettext python-pip pyside6 python-feedparser python-dbus-next \
     qt6-declarative qt6-5compat qt6-svg qt6-wayland kirigami qqc2-desktop-style \
     sonnet breeze breeze-icons kiconthemes ttf-dejavu \
     && python -m venv --without-pip --system-site-packages /opt/build \
@@ -15,8 +15,10 @@ USER builder
 WORKDIR /home/builder
 COPY *.py Prasa.spec Prasa.png ./
 COPY qml/ qml/
+COPY po/ po/
 COPY tests/ tests/
-RUN python -m unittest discover -s tests -v
+RUN LANGUAGE=en python -m unittest discover -s tests -v \
+    && LANGUAGE=pl python -m unittest discover -s tests -v
 RUN pyinstaller --noconfirm Prasa.spec
 
 FROM scratch

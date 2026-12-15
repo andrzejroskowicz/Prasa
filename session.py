@@ -1,4 +1,4 @@
-"""Obsługa sesji KDE, zasobnika oraz portali pulpitu."""
+"""KDE session, system tray and desktop portals."""
 import os
 import secrets
 import sqlite3
@@ -12,6 +12,7 @@ from PySide6.QtDBus import (QDBusConnection, QDBusMessage, QDBusPendingCallWatch
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QMenu
 
+from i18n import translate as _
 from tray import ACTIONS, QUIT, REFRESH, SHOW, WATCHER, Tray
 
 APP_ID = "local.prasa.Reader"
@@ -24,7 +25,7 @@ def host_data():
 
 
 def import_previous_library(destination, source=None):
-    """Jednorazowa migawka SQLite. Nie modyfikuj oryginału ani istniejącej bazy."""
+    """Take a one-time SQLite snapshot without overwriting either database."""
     if not FLATPAK or destination.exists():
         return
     if source is None:
@@ -41,14 +42,14 @@ def import_previous_library(destination, source=None):
 
 
 def is_readonly(error):
-    # Starsze wersje Pythona nie udostępniają nazwy kodu SQLite.
+    # Older Python releases do not expose SQLite error names.
     name = getattr(error, "sqlite_errorname", "")
     return name.startswith("SQLITE_READONLY") or "readonly" in str(error).lower()
 
 
 def writable_database(path):
-    # Samo otwarcie SQLite i BEGIN IMMEDIATE mogą się udać nawet bez prawa
-    # do zapisu. Sprawdź również utworzenie dziennika i wycofaj próbę.
+    # BEGIN IMMEDIATE alone may succeed on a read-only database.
+    # Force journal creation and roll back the probe.
     if not os.access(path.parent, os.W_OK) or not os.access(path, os.W_OK):
         return False
     try:
@@ -77,14 +78,13 @@ def library_path(directory):
         data = private
     current = data / "Prasa/Prasa/prasa.sqlite3"
     recovered = data / APP_ID / "prasa.sqlite3"
-    # Po odzyskaniu zawsze wybieraj tę samą kopię, nawet jeśli uprawnienia
-    # starej bazy później się zmienią.
+    # Keep using the recovered copy even if the original becomes writable.
     if recovered.exists():
         if not writable_database(recovered):
-            raise PermissionError(f"Brak możliwości zapisu do {recovered}")
+            raise PermissionError(_("Cannot write to {path}").format(path=recovered))
         return recovered
 
-    # Nie zastępuj niedostępnej biblioteki starszą kopią z wersji przenośnej.
+    # Never replace an inaccessible library with an older portable copy.
     try:
         current.stat()
     except FileNotFoundError:
@@ -173,8 +173,8 @@ class Session(QObject):
         if not self.owner:
             self.denied()
         elif FLATPAK:
-            reason = "Odświeżanie kanałów RSS po zamknięciu okna Prasy."
-            # Portal może wysłać Response, zanim odbierzemy odpowiedź na wywołanie.
+            reason = _("Refresh RSS feeds after the Prasa window closes.")
+            # The Response signal may arrive before the method reply.
             token = "prasa" + secrets.token_hex(12)
             sender = self.bus.baseService().lstrip(":").replace(".", "_")
             if not self.listen(f"/org/freedesktop/portal/desktop/request/{sender}/{token}"):
@@ -224,7 +224,7 @@ class Session(QObject):
         opts = self.reader.options
         self.reader.setOptions(opts["automatic"], opts["startup"], False, False)
         QTimer.singleShot(0, lambda: self.reader.message.emit(
-            "Praca w tle jest niedostępna. Sprawdź uprawnienia aplikacji."))
+            _("Prasa cannot run in the background. Check its permissions.")))
 
     def enable_tray(self):
         self.allowed = True
@@ -268,7 +268,7 @@ class Session(QObject):
     def notify(self, count, channels):
         if not self.allowed:
             return
-        summary = f"Nowe artykuły: {count} • Kanały: {channels}"
+        summary = _("New articles: {count} • Feeds: {channels}").format(count=count, channels=channels)
         data = {"title": "Prasa", "body": summary}
         self.bus.send(portal_call("Notification", "AddNotification", "new-articles", data))
 

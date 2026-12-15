@@ -50,7 +50,7 @@ Kirigami.ApplicationWindow {
     }
     Kirigami.Action {
         id: addFeedAction
-        text: "Dodaj kanał"
+        text: root.reader.i18n("Add Feed")
         icon.name: "list-add"
         shortcut: "Ctrl+N"
         onTriggered: {
@@ -60,7 +60,7 @@ Kirigami.ApplicationWindow {
     }
     Kirigami.Action {
         id: opmlAction
-        text: "Importuj OPML"
+        text: root.reader.i18n("Import OPML")
         icon.name: "document-import"
         shortcut: "Ctrl+O"
         onTriggered: {
@@ -70,7 +70,7 @@ Kirigami.ApplicationWindow {
     }
     Kirigami.Action {
         id: exportOpmlAction
-        text: "Eksportuj OPML"
+        text: root.reader.i18n("Export OPML")
         icon.name: "document-export"
         shortcut: "Ctrl+Shift+S"
         enabled: !root.reader.view.empty
@@ -78,7 +78,7 @@ Kirigami.ApplicationWindow {
     }
     Kirigami.Action {
         id: reloadAction
-        text: "Odśwież wszystkie kanały"
+        text: root.reader.i18n("Refresh All Feeds")
         icon.name: "view-refresh"
         enabled: !root.reader.busy && !root.reader.view.empty
         shortcut: "F5"
@@ -96,7 +96,7 @@ Kirigami.ApplicationWindow {
     }
     Kirigami.Action {
         id: sidebarCommand
-        text: root.docked ? "Ukryj kanały" : "Pokaż kanały"
+        text: root.docked ? root.reader.i18n("Hide Feeds") : root.reader.i18n("Show Feeds")
         icon.name: root.docked ? "sidebar-collapse-left" : "application-menu"
         shortcut: "F9"
         onTriggered: {
@@ -110,7 +110,7 @@ Kirigami.ApplicationWindow {
     }
     Kirigami.Action {
         id: settingsCommand
-        text: "Ustawienia"
+        text: root.reader.i18n("Settings")
         icon.name: "configure"
         shortcut: "Ctrl+,"
         onTriggered: {
@@ -120,7 +120,7 @@ Kirigami.ApplicationWindow {
     }
     Kirigami.Action {
         id: backCommand
-        text: "Wróć do listy"
+        text: root.reader.i18n("Back to List")
         icon.name: "go-previous"
         onTriggered: root.showList()
     }
@@ -217,8 +217,8 @@ Kirigami.ApplicationWindow {
     Dialogs.FileDialog {
         id: opml
         objectName: "opml"
-        title: "Importuj OPML"
-        nameFilters: ["Pliki OPML (*.opml *.xml *.OPML *.XML)", "Wszystkie pliki (*)"]
+        title: root.reader.i18n("Import OPML")
+        nameFilters: [root.reader.i18n("OPML files") + " (*.opml *.xml *.OPML *.XML)", root.reader.i18n("All files") + " (*)"]
         onAccepted: {
             root.reader.importOpml(selectedFile)
             root.showList()
@@ -227,16 +227,16 @@ Kirigami.ApplicationWindow {
     Dialogs.FileDialog {
         id: saveOpml
         objectName: "save-opml"
-        title: "Eksportuj OPML"
+        title: root.reader.i18n("Export OPML")
         fileMode: Dialogs.FileDialog.SaveFile
-        nameFilters: ["Plik OPML (*.opml)"]
+        nameFilters: [root.reader.i18n("OPML file") + " (*.opml)"]
         defaultSuffix: "opml"
         selectedFile: StandardPaths.writableLocation(StandardPaths.DocumentsLocation) + "/Prasa.opml"
         onAccepted: root.reader.exportOpml(selectedFile)
     }
     Kirigami.PromptDialog {
         id: addDialog
-        title: "Dodaj kanał"
+        title: root.reader.i18n("Add Feed")
         preferredWidth: Kirigami.Units.gridUnit * 26
         standardButtons: Kirigami.Dialog.NoButton
         onOpened: {
@@ -257,23 +257,23 @@ Kirigami.ApplicationWindow {
             id: address
             objectName: "address"
             Layout.fillWidth: true
-            placeholderText: "Adres URL kanału RSS lub Atom"
+            placeholderText: root.reader.i18n("RSS or Atom feed URL")
             onAccepted: addDialog.submit()
         }
         QQC.Label {
             id: invalid
             visible: false
-            text: "Podaj adres z http:// lub https://."
+            text: root.reader.i18n("Enter an HTTP or HTTPS URL.")
             color: Kirigami.Theme.negativeTextColor
         }
         customFooterActions: [
             Kirigami.Action {
-                text: "Dodaj"
+                text: root.reader.i18n("Add")
                 icon.name: "list-add"
                 onTriggered: addDialog.submit()
             },
             Kirigami.Action {
-                text: "Anuluj"
+                text: root.reader.i18n("Cancel")
                 icon.name: "dialog-cancel"
                 onTriggered: addDialog.close()
             }

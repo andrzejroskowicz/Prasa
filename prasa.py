@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prasa — czytnik kanałów RSS dla KDE Plasma."""
+"""Prasa, an RSS reader for KDE Plasma."""
 
 import os
 import sqlite3
@@ -14,6 +14,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from i18n import translate as _
 from desktop import configure_style
 from session import APP_ID, FLATPAK, Session, is_readonly, library_path
 from feeds import MAX_SIZE, download, opml_document, subscriptions, web_url
@@ -37,7 +38,7 @@ class Fetch(QRunnable):
             icons = []
             name, articles = download(self.url, icons)
         except Exception as exc:
-            self.results.ready.emit(self.feed, "", [], str(exc) or "Błąd pobierania", None)
+            self.results.ready.emit(self.feed, "", [], str(exc) or _("Download failed"), None)
         else:
             self.results.ready.emit(self.feed, name, articles, "", icons)
 
@@ -48,12 +49,12 @@ def date_label(timestamp):
     if date.date() == today:
         return date.strftime("%H:%M")
     if date.date() == today - timedelta(days=1):
-        return "Wczoraj"
+        return _("Yesterday")
     return date.strftime("%d.%m" if date.year == today.year else "%d.%m.%Y")
 
 
 class Rows(QAbstractListModel):
-    """ListView pobiera dane tylko dla widocznych wierszy."""
+    """ListView only requests data for visible rows."""
     def __init__(self, parent):
         super().__init__(parent)
         self.items = []
@@ -159,6 +160,10 @@ class Reader(QObject):
     def icons(self):
         return self.cache.urls
 
+    @Slot(str, result=str)
+    def i18n(self, text):
+        return _(text)
+
     @Property(QObject, constant=True)
     def channelModel(self):
         return self.channels
@@ -186,7 +191,7 @@ class Reader(QObject):
 
     @Property(str, notify=progressChanged)
     def progress(self):
-        return f"Odświeżanie… ({len(self.pending)})" if self.pending else self.status
+        return _("Refreshing… ({count})").format(count=len(self.pending)) if self.pending else self.status
 
     def reload(self, keep=None):
         rows = [dict(row) for row in self.library.channels()]
@@ -204,8 +209,8 @@ class Reader(QObject):
             channel = self.channels.items[self.channel_rows[scope]]
             self.title, self.error = channel["name"], channel["error"]
         else:
-            self.title = {"all": "Wszystkie artykuły", "unread": "Nieprzeczytane",
-                          "saved": "Zapisane"}[scope]
+            self.title = {"all": _("All Articles"), "unread": _("Unread"),
+                          "saved": _("Saved")}[scope]
         rows = self.library.headlines(scope, keep)
         if self.query:
             needle = self.query.casefold()
@@ -271,7 +276,7 @@ class Reader(QObject):
     def openLink(self, value):
         url = web_url(value)
         if url and not QDesktopServices.openUrl(QUrl(url)):
-            self.message.emit("Nie udało się otworzyć przeglądarki.")
+            self.message.emit(_("Could not open the browser."))
 
     @Slot(str)
     def markRead(self, scope):
@@ -309,14 +314,14 @@ class Reader(QObject):
     @Slot(QUrl)
     def exportOpml(self, url):
         if not url.isLocalFile():
-            self.message.emit("Wybierz lokalny plik OPML.")
+            self.message.emit(_("Choose a local OPML file."))
             return
         data = opml_document(self.channels.items)
         file = QSaveFile(url.toLocalFile())
         if not file.open(QIODevice.WriteOnly) or file.write(data) != len(data) or not file.commit():
-            self.message.emit("Nie udało się zapisać OPML. " + file.errorString())
+            self.message.emit(_("Could not save the OPML file. {error}").format(error=file.errorString()))
             return
-        self.message.emit(f"Wyeksportowano kanały ({len(self.channels.items)}).")
+        self.message.emit(_("Feeds exported: {count}").format(count=len(self.channels.items)))
 
     def subscribe(self, channels):
         try:
@@ -325,7 +330,7 @@ class Reader(QObject):
             self.message.emit(self.database_error(error))
             return
         if not added:
-            self.message.emit("Kanały są już na liście.")
+            self.message.emit(_("These feeds are already on the list."))
             return
         self.scope = str(added[0][0]) if len(added) == 1 else "all"
         self.article = {}
@@ -365,8 +370,8 @@ class Reader(QObject):
         code = getattr(error, "sqlite_errorname", "SQLite")
         print(f"Prasa: {self.library.path} ({code}): {error}", file=sys.stderr)
         if is_readonly(error):
-            return "Baza jest tylko do odczytu. Zamknij Prasę i uruchom ją ponownie."
-        return f"Błąd bazy danych: {error}"
+            return _("The database is read-only. Quit Prasa and reopen it.")
+        return _("Database error: {error}").format(error=error)
 
     @Slot(int, str, object, str, object)
     def received(self, feed, name, articles, error, icons):
@@ -400,12 +405,12 @@ class Reader(QObject):
                 self.newArticles.emit(sum(counts), len(counts))
             failures = sum(bool(c["error"]) for c in self.channels.items)
             if self.refresh_problem:
-                self.status = "Błąd bazy danych"
+                self.status = _("Database error")
                 self.message.emit(self.refresh_problem)
                 self.refresh_problem = ""
             else:
-                self.status = (f"Błędy kanałów ({failures})" if failures
-                               else datetime.now().strftime("Odświeżono o %H:%M"))
+                self.status = (_("Feed errors ({count})").format(count=failures) if failures
+                               else _("Refreshed at {time}").format(time=datetime.now().strftime("%H:%M")))
         self.progressChanged.emit()
 
 
@@ -415,13 +420,12 @@ def load_window(reader):
     engine.setInitialProperties({"reader": reader})
     engine.load(QUrl.fromLocalFile(str(ROOT / "qml" / "Main.qml")))
     if not engine.rootObjects() or not isinstance(engine.rootObjects()[0], QQuickWindow):
-        raise RuntimeError("Nie udało się załadować interfejsu Kirigami.")
+        raise RuntimeError(_("Could not load the Kirigami interface."))
     return engine
 
 
 def main():
-    # Samodzielna paczka nie ma systemowej wtyczki KDE dla Qt.
-    # Portal wybiera okno plików bieżącego pulpitu, również pod Waylandem.
+    # Use the desktop portal for native file dialogs in packaged builds.
     if getattr(sys, "frozen", False):
         os.environ["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
     app = QApplication(sys.argv)
@@ -438,7 +442,7 @@ def main():
         path = library_path(directory)
         reader = Reader(Library(path))
     except (OSError, sqlite3.Error) as error:
-        QMessageBox.warning(None, "Prasa", f"Nie udało się otworzyć biblioteki.\n{error}")
+        QMessageBox.warning(None, "Prasa", _("Could not open the library. {error}").format(error=error))
         return 1
     engine = load_window(reader)
     session.attach(reader, engine.rootObjects()[0])

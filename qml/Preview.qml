@@ -20,17 +20,17 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
         PaneHeader {
-            title: "Podgląd"
+            title: preview.reader.i18n("Preview")
             leadingAction: preview.backAction
             IconButton {
                 objectName: "bookmark"
-                text: preview.story.saved ? "Usuń z zapisanych (Ctrl+D)" : "Zapisz artykuł (Ctrl+D)"
+                text: preview.story.saved ? preview.reader.i18n("Remove from Saved (Ctrl+D)") : preview.reader.i18n("Save Article (Ctrl+D)")
                 enabled: preview.articleId !== 0
                 icon.name: preview.story.saved ? "bookmarks-bookmarked" : "bookmark-new"
                 onClicked: preview.reader.toggleSaved()
             }
             IconButton {
-                text: "Otwórz w przeglądarce"
+                text: preview.reader.i18n("Open in Browser")
                 enabled: !!preview.story.link
                 icon.name: "internet-web-browser"
                 onClicked: preview.reader.openLink(preview.story.link)
@@ -44,10 +44,10 @@ Rectangle {
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: !preview.articleId
                 icon.name: preview.reader.view.empty ? "view-pim-news" : "document-preview"
-                text: preview.reader.view.empty ? "Witaj w Prasie" : "Wybierz artykuł"
+                text: preview.reader.view.empty ? preview.reader.i18n("Welcome to Prasa") : preview.reader.i18n("Select an article")
                 explanation: preview.reader.view.empty
-                             ? "Podaj adres kanału RSS lub Atom albo zaimportuj plik OPML."
-                             : "Kliknij tytuł na liście lub użyj strzałek ↑ i ↓."
+                             ? preview.reader.i18n("Enter an RSS or Atom feed URL or import an OPML file.")
+                             : preview.reader.i18n("Click a title in the list or use the ↑ and ↓ keys.")
                 helpfulAction: preview.reader.view.empty ? preview.addAction : null
             }
             Flickable {
@@ -125,7 +125,7 @@ Rectangle {
                         selectedTextColor: Kirigami.Theme.highlightedTextColor
                         font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2
                         text: "<style>a {color:" + Kirigami.Theme.linkColor + "} p {line-height:145%}</style>"
-                              + (preview.story.body || "Ten kanał nie udostępnia treści artykułu.")
+                              + (preview.story.body || preview.reader.i18n("This feed does not include the article text."))
                         onLinkActivated: link => preview.reader.openLink(link)
                         HoverHandler { cursorShape: body.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
                     }
