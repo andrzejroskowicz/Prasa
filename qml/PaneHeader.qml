@@ -6,6 +6,7 @@ Rectangle {
     id: bar
     property string title
     property bool logo: false
+    property var leadingAction: null
     default property alias buttons: row.data
     Layout.fillWidth: true
     implicitHeight: Math.max(Kirigami.Units.gridUnit * 3, row.implicitHeight + 2 * Kirigami.Units.smallSpacing)
@@ -20,6 +21,11 @@ Rectangle {
         anchors.leftMargin: Kirigami.Units.largeSpacing * 1.5
         anchors.rightMargin: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.smallSpacing
+        IconButton {
+            objectName: "leading-" + bar.title
+            visible: !!bar.leadingAction
+            action: bar.leadingAction
+        }
         Image {
             visible: bar.logo
             source: "../Prasa.png"

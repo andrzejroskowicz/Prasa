@@ -10,8 +10,15 @@ Kirigami.ApplicationWindow {
     id: root
     required property var reader
     title: "Prasa"
-    minimumWidth: 850
-    minimumHeight: 470
+    minimumWidth: 320
+    minimumHeight: 340
+    readonly property bool single: width < 650
+    readonly property bool compact: width < 850
+    readonly property bool docked: !compact && !preferences.sidebarHidden
+    property bool reading: false
+    readonly property bool articlePage: single && reading && reader.selected >= 0
+    onCompactChanged: if (!compact) drawer.close()
+    onSingleChanged: reading = single && reader.selected >= 0
     width: preferences.windowWidth
     height: preferences.windowHeight
     visible: true
@@ -23,13 +30,19 @@ Kirigami.ApplicationWindow {
         property int windowWidth: 1240
         property int windowHeight: 770
         property var panes
+        property bool sidebarHidden: false
     }
-    onClosing: {
+    onClosing: close => {
         if (visibility === Window.Windowed) {
             preferences.windowWidth = width
             preferences.windowHeight = height
         }
-        preferences.panes = split.saveState()
+        if (!single)
+            preferences.panes = split.saveState()
+        if (reader.hideOnClose()) {
+            close.accepted = false
+            root.hide()
+        }
     }
     Connections {
         target: root.reader
@@ -40,14 +53,20 @@ Kirigami.ApplicationWindow {
         text: "Dodaj kanał"
         icon.name: "list-add"
         shortcut: "Ctrl+N"
-        onTriggered: addDialog.open()
+        onTriggered: {
+            drawer.close()
+            addDialog.open()
+        }
     }
     Kirigami.Action {
         id: opmlAction
         text: "Importuj OPML"
         icon.name: "document-import"
         shortcut: "Ctrl+O"
-        onTriggered: opml.open()
+        onTriggered: {
+            drawer.close()
+            opml.open()
+        }
     }
     Kirigami.Action {
         id: exportOpmlAction
@@ -70,8 +89,79 @@ Kirigami.ApplicationWindow {
         enabled: reloadAction.enabled
         onActivated: reloadAction.trigger()
     }
-    Shortcut { sequence: "Ctrl+F"; onActivated: topics.find() }
+    function showList() {
+        reading = false
+        drawer.close()
+        topics.focusList()
+    }
+    Kirigami.Action {
+        id: sidebarCommand
+        text: root.docked ? "Ukryj kanały" : "Pokaż kanały"
+        icon.name: root.docked ? "sidebar-collapse-left" : "application-menu"
+        shortcut: "F9"
+        onTriggered: {
+            if (root.compact)
+                drawer.opened ? drawer.close() : drawer.open()
+            else {
+                preferences.sidebarHidden = !preferences.sidebarHidden
+                topics.focusList()
+            }
+        }
+    }
+    Kirigami.Action {
+        id: settingsCommand
+        text: "Ustawienia"
+        icon.name: "configure"
+        shortcut: "Ctrl+,"
+        onTriggered: {
+            drawer.close()
+            options.open()
+        }
+    }
+    Kirigami.Action {
+        id: backCommand
+        text: "Wróć do listy"
+        icon.name: "go-previous"
+        onTriggered: root.showList()
+    }
+    Shortcut {
+        sequences: ["Alt+Left", "Esc", "Back"]
+        enabled: root.articlePage && !drawer.visible && !options.visible && !addDialog.visible
+        onActivated: root.showList()
+    }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: root.reader.quit() }
+    Shortcut { sequence: "Ctrl+F"; onActivated: { root.showList(); topics.find() } }
     Shortcut { sequence: "Ctrl+D"; onActivated: root.reader.toggleSaved() }
+
+    Preferences {
+        id: options
+        reader: root.reader
+    }
+
+    Component {
+        id: channels
+        Sidebar {
+            objectName: "channels"
+            reader: root.reader
+            addAction: addFeedAction
+            refreshAction: reloadAction
+            importAction: opmlAction
+            exportAction: exportOpmlAction
+            settingsAction: settingsCommand
+            onChosen: root.showList()
+        }
+    }
+    QQC.Drawer {
+        id: drawer
+        height: root.height
+        width: Math.min(root.width - 36, Kirigami.Units.gridUnit * 17)
+        interactive: root.compact
+        edge: Qt.LeftEdge
+        contentItem: Loader {
+            active: root.compact
+            sourceComponent: channels
+        }
+    }
 
     pageStack.initialPage: Kirigami.Page {
         padding: 0
@@ -91,25 +181,33 @@ Kirigami.ApplicationWindow {
                 opacity: QQC.SplitHandle.hovered || QQC.SplitHandle.pressed ? 1 : 0.4
                 containmentMask: Item { x: -3; width: 7; height: split.height }
             }
-            Sidebar {
+            Loader {
                 QQC.SplitView.preferredWidth: 250
                 QQC.SplitView.minimumWidth: 190
-                reader: root.reader
-                addAction: addFeedAction
-                refreshAction: reloadAction
-                importAction: opmlAction
-                exportAction: exportOpmlAction
-                onChosen: topics.focusList()
+                visible: root.docked
+                active: root.docked
+                sourceComponent: channels
             }
             Topics {
                 id: topics
+                visible: !root.articlePage
+                sidebarAction: sidebarCommand
+                refreshAction: reloadAction
+                showRefresh: !root.docked
+                settingsAction: settingsCommand
+                showSettings: !root.docked && !root.compact
+                onOpened: root.reading = true
+                QQC.SplitView.fillWidth: root.single
                 QQC.SplitView.preferredWidth: 365
                 QQC.SplitView.minimumWidth: 270
                 reader: root.reader
             }
             Preview {
-                QQC.SplitView.fillWidth: true
-                QQC.SplitView.minimumWidth: 340
+                objectName: "article-pane"
+                visible: !root.single || root.articlePage
+                backAction: root.single ? backCommand : null
+                QQC.SplitView.fillWidth: !root.single || root.articlePage
+                QQC.SplitView.minimumWidth: root.single ? 0 : 340
                 reader: root.reader
                 addAction: addFeedAction
             }
@@ -121,7 +219,10 @@ Kirigami.ApplicationWindow {
         objectName: "opml"
         title: "Importuj OPML"
         nameFilters: ["Pliki OPML (*.opml *.xml *.OPML *.XML)", "Wszystkie pliki (*)"]
-        onAccepted: root.reader.importOpml(selectedFile)
+        onAccepted: {
+            root.reader.importOpml(selectedFile)
+            root.showList()
+        }
     }
     Dialogs.FileDialog {
         id: saveOpml

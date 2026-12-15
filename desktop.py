@@ -1,5 +1,6 @@
 """Integracja z ustawieniami kolorów, czcionek i ikon Plasmy."""
 
+import os
 import sys
 from configparser import ConfigParser, Error
 from io import StringIO
@@ -8,6 +9,8 @@ from pathlib import Path
 from PySide6.QtCore import QFileSystemWatcher, QStandardPaths, QTemporaryFile, QTimer
 from PySide6.QtGui import QColor, QFont, QIcon, QPalette
 from PySide6.QtQuickControls2 import QQuickStyle
+
+from session import FLATPAK
 
 
 def apply_colors(app, path, refresh=False):
@@ -88,10 +91,12 @@ def configure_style(app):
     # Paczka ma własne Qt. Nie wczytujemy wtyczek innej wersji Qt z systemu.
     app.setStyle("Breeze")
     config = Path(QStandardPaths.writableLocation(QStandardPaths.GenericConfigLocation))
+    if FLATPAK:
+        config = Path(os.environ.get("HOST_XDG_CONFIG_HOME") or Path.home() / ".config")
     path = config / "kdeglobals"
     if not path.is_file():
         return
-    apply_colors(app, path)
+    apply_colors(app, path, refresh=FLATPAK)
     watcher = QFileSystemWatcher([str(path)], app)
     timer = QTimer(app)
     timer.setSingleShot(True)

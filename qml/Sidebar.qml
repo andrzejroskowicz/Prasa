@@ -11,6 +11,7 @@ Rectangle {
     required property var refreshAction
     required property var importAction
     required property var exportAction
+    required property var settingsAction
     readonly property var icons: reader.icons
     signal chosen()
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -99,15 +100,17 @@ Rectangle {
                 }
             }
         }
+        function showContext(position) {
+            if (scope === "saved") return
+            context.scope = scope
+            context.feedTitle = title
+            context.hasUnread = scope === "all" ? side.reader.view.unread > 0 : count > 0
+            context.popup(channel, position)
+        }
+        onPressAndHold: showContext(Qt.point(width / 2, height / 2))
         TapHandler {
             acceptedButtons: Qt.RightButton
-            enabled: channel.scope !== "saved"
-            onTapped: (point) => {
-                context.scope = channel.scope
-                context.feedTitle = channel.title
-                context.hasUnread = channel.scope === "all" ? side.reader.view.unread > 0 : channel.count > 0
-                context.popup(channel, point.position)
-            }
+            onTapped: point => channel.showContext(point.position)
         }
     }
 
@@ -118,6 +121,7 @@ Rectangle {
             title: "Prasa"
             logo: true
             IconButton { objectName: "refresh"; action: side.refreshAction }
+            IconButton { objectName: "settings"; action: side.settingsAction }
         }
         Column {
             Layout.topMargin: Kirigami.Units.smallSpacing
@@ -164,7 +168,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
             Layout.alignment: Qt.AlignHCenter
-            visible: side.reader.progress.length > 0
+            visible: side.height > 420 && side.reader.progress.length > 0
             QQC.BusyIndicator {
                 running: side.reader.busy
                 visible: running
@@ -180,7 +184,7 @@ Rectangle {
         }
         Kirigami.Separator { Layout.fillWidth: true }
         Kirigami.Heading {
-            visible: files.compact
+            visible: files.compact && side.height > 420
             text: "OPML"
             level: 4
             font.weight: Font.DemiBold

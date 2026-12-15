@@ -11,6 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEvent, QPointF, Qt, QUrl
 from PySide6.QtGui import QImage, QWindow
+from PySide6.QtQml import QJSValue
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -18,6 +19,7 @@ from desktop import apply_colors, configure_style
 from feeds import parse_feed, subscriptions
 from favicons import read_icon
 from library import Library
+from session import import_previous_library, library_path, writable_database
 from prasa import QDesktopServices, Reader, load_window
 
 BASE = "https://example.org/rss"
@@ -70,6 +72,70 @@ class DataTests(unittest.TestCase):
         self.assertIsNone(read_icon(b"<html>404</html>"))
         self.assertIsNone(read_icon(b"x" * (512 * 1024 + 1)))
 
+    @patch("session.FLATPAK", True)
+    def test_copy_library_once(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, HOST_XDG_DATA_HOME=root):
+            source = Path(root) / "Prasa/Prasa/prasa.sqlite3"
+            source.parent.mkdir(parents=True)
+            dest = Path(root) / "flatpak.sqlite3"
+            db = Library(source)
+            self.addCleanup(db.db.close)
+            channel = db.subscribe({BASE: "Przykład"})[0][0]
+            db.update(channel, *parse_feed(RSS, BASE))
+            row = db.headlines(channel)[0]
+            row.update(saved=True, seen=True)
+            db.set_flags(row)
+            import_previous_library(dest)
+            copy = Library(dest)
+            self.addCleanup(copy.db.close)
+            self.assertEqual(copy.headlines("saved"), [row])
+            copy.mark_all_read()
+            import_previous_library(dest)
+            self.assertEqual(copy.headlines("unread"), [])
+            self.assertEqual(len(db.headlines("unread")), 2)
+
+    @patch("session.FLATPAK", True)
+    def test_flatpak_recovers_readonly_library(self):
+        for readonly_folder in (False, True):
+            with self.subTest(folder=readonly_folder), tempfile.TemporaryDirectory() as root:
+                data = Path(root) / "data"
+                directory = data / "Prasa/Prasa"
+                directory.mkdir(parents=True)
+                source = directory / "prasa.sqlite3"
+                db = Library(source)
+                feed = db.subscribe({BASE: "Moje wiadomości"})[0][0]
+                db.update(feed, *parse_feed(RSS, BASE))
+                row = db.headlines(feed)[0]
+                row.update(saved=True, seen=True)
+                db.set_flags(row)
+                db.db.execute("PRAGMA user_version=17")
+                db.db.close()
+                original = source.read_bytes()
+                with patch.dict(os.environ, XDG_DATA_HOME=str(data), HOST_XDG_DATA_HOME=root):
+                    self.assertEqual(library_path(directory), source)
+                    target = directory if readonly_folder else source
+                    mode = target.stat().st_mode
+                    try:
+                        target.chmod(0o500 if readonly_folder else 0o400)
+                        if os.access(target, os.W_OK):
+                            self.skipTest("Użytkownik może zapisywać mimo ograniczeń trybu pliku")
+                        self.assertFalse(writable_database(source))
+                        dest = library_path(directory)
+                        self.assertNotEqual(dest, source)
+                        self.assertTrue(dest.is_relative_to(data))
+                        copy = Library(dest)
+                        self.assertEqual(copy.headlines("saved"), [row])
+                        self.assertEqual(copy.db.execute("PRAGMA user_version").fetchone()[0], 17)
+                        copy.mark_all_read()
+                        copy.db.close()
+                    finally:
+                        target.chmod(mode)
+                    self.assertEqual(library_path(directory), dest)
+                    self.assertEqual(source.read_bytes(), original)
+                    reopened = Library(dest)
+                    self.assertFalse(reopened.headlines("unread"))
+                    reopened.db.close()
+
     def test_persistence(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "library.db"
@@ -114,6 +180,7 @@ class WindowTests(unittest.TestCase):
         QTest.qWait(70)
 
     def tearDown(self):
+        self.reader.settings.remove("reader")
         self.reader.pool.waitForDone(2000)
         self.reader.cache.pool.waitForDone(3000)
         self.window.close()
@@ -121,28 +188,187 @@ class WindowTests(unittest.TestCase):
         self.app.sendPostedEvents(None, QEvent.DeferredDelete)
         self.db.db.close()
 
-    def find(self, name, item=None):
-        if item is None:
-            item = self.window.contentItem()
-        if item.objectName() == name and item.isVisible():
-            return item
-        for child in item.childItems():
-            match = self.find(name, child)
-            if match:
-                return match
-        return None
+    def find(self, name):
+        # Wyszukaj w QML, żeby nie tworzyć w Pythonie obiektów dla każdej kontrolki KDE.
+        search = self.engine.evaluate("""
+            (function find(item, name) {
+                if (!item.visible) return null
+                if (item.objectName === name) return item
+                for (let child of item.children) {
+                    const result = find(child, name)
+                    if (result) return result
+                }
+                return null
+            })
+        """)
+        root = self.window.contentItem()
+        result = search.call([self.engine.newQObject(root), QJSValue(name)])
+        self.assertFalse(result.isError(), result.toString())
+        return None if result.isNull() else result
 
     def click(self, name, button=Qt.LeftButton):
         item = self.find(name)
         self.assertIsNotNone(item, name)
-        point = item.mapToScene(QPointF(item.width()/2, item.height()/2)).toPoint()
+        center = self.engine.evaluate("(item => item.mapToItem(null, item.width/2, item.height/2))")
+        pos = center.call([item])
+        point = QPointF(pos.property("x").toNumber(), pos.property("y").toNumber()).toPoint()
         QTest.mouseClick(self.window, button, pos=point)
+
+    def test_settings_and_timer(self):
+        reader = self.reader
+        self.assertEqual(reader.options, dict(automatic=True, startup=True,
+                                             notifications=False, background=False))
+        reader.setOptions(False, False, False, False)
+        with patch.object(reader.pool, "start") as start:
+            reader.start()
+            self.assertFalse(reader.timer.isActive())
+            start.assert_not_called()
+            reader.setOptions(False, False, True, False)
+            self.assertTrue(reader.timer.isActive())
+            self.assertEqual(reader.timer.interval(), 900000)
+            self.assertTrue(reader.options["background"])
+            self.assertTrue(reader.options["automatic"])
+            self.assertTrue(Reader(self.db).options["notifications"])
+            reader.timer.timeout.emit()
+            reader.timer.timeout.emit()
+            reader.refresh()
+            start.assert_called_once()
+            reader.received(self.channel, "", [], "offline", None)
+            self.assertFalse(reader.busy)
+
+    def test_readonly_refresh_finishes_and_can_retry(self):
+        reader = self.reader
+        self.db.subscribe({f"https://example.org/{i}": str(i) for i in range(9)})
+        reader.reload()
+        reader.setOptions(True, False, True, True)
+        notices, messages = [], []
+        reader.newArticles.connect(lambda n, feeds: notices.append((n, feeds)))
+        reader.message.connect(messages.append)
+        with patch.object(reader.pool, "start"):
+            self.db.db.execute("PRAGMA query_only=ON")
+            reader.refresh_periodically()
+            self.assertEqual(len(reader.pending), 10)
+            for feed in list(reader.pending):
+                reader.received(feed, "Nowy", [], "", None)
+            self.assertFalse(reader.busy)
+            self.assertFalse(reader.periodic)
+            self.assertFalse(reader.notifying)
+            self.assertEqual(reader.progress, "Błąd bazy danych")
+            self.assertEqual(len(messages), 1)
+            self.assertIn("tylko do odczytu", messages[0])
+            self.assertFalse(notices)
+            self.db.db.execute("PRAGMA query_only=OFF")
+            reader.refresh()
+            self.assertEqual(len(reader.pending), 10)
+            for feed in list(reader.pending):
+                reader.received(feed, "", [("a", "Dodany", "", "", "", None)], "", None)
+            self.assertFalse(reader.busy)
+            self.assertEqual(notices, [(10, 10)])
+            self.assertTrue(reader.progress.startswith("Odświeżono"))
+
+    def test_partial_refresh_reports_only_committed_articles(self):
+        reader = self.reader
+        other = self.add_other()
+        reader.setOptions(True, False, True, True)
+        notices = []
+        reader.newArticles.connect(lambda n, feeds: notices.append((n, feeds)))
+        with patch.object(reader.pool, "start"):
+            reader.refresh()
+            rows = [("a", "Dodany", "", "", "", None)]
+            reader.received(self.channel, "", rows, "", None)
+            self.db.db.execute("PRAGMA query_only=ON")
+            reader.received(other, "", rows, "", None)
+        self.assertFalse(reader.busy)
+        self.assertEqual(reader.progress, "Błąd bazy danych")
+        self.assertEqual(notices, [(1, 1)])
+        self.assertEqual(len(self.db.headlines(self.channel)), 4)
+        self.assertEqual(len(self.db.headlines(other)), 3)
+
+    def test_readonly_keeps_unread_count_and_bookmarks(self):
+        self.db.db.execute("PRAGMA query_only=ON")
+        self.reader.select(0)
+        self.assertEqual(self.reader.story["title"], "Żółta łódź")
+        self.assertFalse(self.reader.topics.items[0]["seen"])
+        self.assertEqual(self.reader.unread, 3)
+        self.reader.toggleSaved()
+        self.assertFalse(self.reader.topics.items[0]["saved"])
+        self.reader.markRead("all")
+        self.reader.removeFeed(self.channel)
+        self.assertEqual(len(self.db.headlines("unread")), 3)
+
+    def test_notification_batch_and_unread_selection(self):
+        reader = self.reader
+        other = self.add_other()
+        reader.setOptions(True, False, True, True)
+        notices = []
+        reader.newArticles.connect(lambda n, feeds: notices.append((n, feeds)))
+        reader.changeScope("unread")
+        reader.select(0)
+        selected = reader.story["id"]
+        fresh = [("a", "Nowy", "", "", "", None), ("b", "Kolejny", "", "", "", None)]
+        with patch.object(reader.pool, "start"):
+            reader.timer.timeout.emit()
+            reader.received(other, "", fresh, "", None)
+            self.assertEqual(notices, [])
+            reader.received(self.channel, "", fresh[:1], "", None)
+            self.assertEqual(reader.story["id"], selected)
+            self.assertEqual(notices, [(3, 2)])
+            reader.refresh()
+            reader.received(other, "", fresh, "", None)
+            reader.received(self.channel, "", [], "offline", None)
+            reader.subscribe({"https://example.org/new": ""})
+            reader.received(next(iter(reader.pending)), "", fresh, "", None)
+            self.assertEqual(notices, [(3, 2)])
+
+    def test_settings_cancel(self):
+        self.click("settings")
+        QTest.qWait(300)
+        self.click("notifications")
+        for key in ("automatic", "background"):
+            self.assertTrue(self.find(key).property("checked").toBool())
+            self.assertFalse(self.find(key).property("enabled").toBool())
+        QTest.keyClick(self.window, Qt.Key_Escape)
+        QTest.qWait(250)
+        self.assertFalse(self.reader.options["notifications"])
+
+    def test_responsive_navigation(self):
+        size = self.window.size()
+        try:
+            QTest.keyClick(self.window, Qt.Key_F9)
+            QTest.qWait(80)
+            self.assertIsNone(self.find("channels"))
+            QTest.keyClick(self.window, Qt.Key_F9)
+            QTest.qWait(80)
+            self.assertIsNotNone(self.find("channels"))
+            self.window.resize(740, 670)
+            QTest.qWait(100)
+            self.assertIsNone(self.find("channels"))
+            self.assertIsNotNone(self.find("article-pane"))
+            self.window.resize(390, 750)
+            QTest.qWait(100)
+            self.assertIsNone(self.find("article-pane"))
+            self.click("topic-1")
+            QTest.qWait(100)
+            self.assertEqual(self.reader.story["title"], "Drugi")
+            self.assertIsNone(self.find("topics"))
+            self.click("leading-Podgląd")
+            QTest.qWait(100)
+            self.click("leading-Wszystkie artykuły")
+            QTest.qWait(350)
+            self.click("scope-unread")
+            QTest.qWait(350)
+            self.assertEqual(self.reader.scope, "unread")
+            self.assertIsNotNone(self.find("topics"))
+            self.assertEqual(self.reader.topics.rowCount(), 2)
+        finally:
+            self.window.resize(size)
+            QTest.qWait(100)
 
     def test_click_arrows_and_browser(self):
         self.click("topic-0")
         self.assertEqual(self.db.channels()[0]["unread"], 2)
         QTest.qWait(40)
-        self.assertEqual(self.find("headline").property("text"), "Żółta łódź")
+        self.assertEqual(self.find("headline").property("text").toString(), "Żółta łódź")
         with patch.object(QDesktopServices, "openUrl", return_value=True) as opened:
             self.click("headline")
             opened.assert_called_once_with(QUrl("https://example.org/1"))
@@ -263,12 +489,12 @@ class WindowTests(unittest.TestCase):
         QTest.qWait(120)
         action = self.find("mark-read")
         self.assertIsNotNone(action)
-        self.assertEqual(action.property("text"), "Oznacz wszystkie jako przeczytane")
-        if choose and action.isEnabled():
+        self.assertEqual(action.property("text").toString(), "Oznacz wszystkie jako przeczytane")
+        if choose and action.property("enabled").toBool():
             self.click("mark-read")
         else:
             QTest.keyClick(self.window, Qt.Key_Escape)
-        enabled = action.isEnabled()
+        enabled = action.property("enabled").toBool()
         QTest.qWait(150)
         return enabled
 
@@ -315,6 +541,27 @@ class WindowTests(unittest.TestCase):
         self.menu(self.channel, choose=False)
         self.assertEqual(len(self.db.headlines("unread")), 3)
 
+    def test_search_keeps_focus_until_enter(self):
+        QTest.keyClick(self.window, Qt.Key_F, Qt.ControlModifier)
+        field = self.find("search")
+        for letter in "drugi":
+            QTest.keyClick(self.window, letter)
+            QTest.qWait(350)
+            self.assertTrue(field.property("activeFocus").toBool(), letter)
+            self.assertEqual(self.reader.selected, -1)
+            self.assertEqual(self.reader.unread, 3)
+        self.assertEqual(self.reader.query, "drugi")
+        self.assertEqual(self.reader.topics.rowCount(), 1)
+        QTest.keyClick(self.window, Qt.Key_X)
+        QTest.keyClick(self.window, Qt.Key_Return)
+        self.assertEqual(self.reader.topics.rowCount(), 0)
+        self.assertTrue(field.property("activeFocus").toBool())
+        QTest.keyClick(self.window, Qt.Key_Backspace)
+        QTest.keyClick(self.window, Qt.Key_Return)
+        self.assertEqual(self.reader.story["title"], "Drugi")
+        self.assertEqual(self.reader.unread, 2)
+        self.assertTrue(self.find("topics").property("activeFocus").toBool())
+
     def test_bookmark_and_search(self):
         self.click("topic-2")
         QTest.keyClick(self.window, Qt.Key_D, Qt.ControlModifier)
@@ -322,7 +569,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.reader.topics.rowCount(), 1)
         self.click("scope-all")
         QTest.keyClick(self.window, Qt.Key_F, Qt.ControlModifier)
-        self.find("search").setProperty("text", "ŁÓDŹ")
+        self.find("search").setProperty("text", QJSValue("ŁÓDŹ"))
         self.assertEqual(self.reader.topics.rowCount(), 1)
         QTest.keyClick(self.window, Qt.Key_Escape)
         self.assertEqual(self.reader.topics.rowCount(), 3)
@@ -332,10 +579,10 @@ class WindowTests(unittest.TestCase):
         QTest.qWait(400)
         address = self.find("address")
         self.assertIsNotNone(address)
-        address.setProperty("text", "file:///tmp/invalid")
+        address.setProperty("text", QJSValue("file:///tmp/invalid"))
         QTest.keyClick(self.window, Qt.Key_Return)
         self.assertEqual(len(self.db.channels()), 1)
-        address.setProperty("text", "https://example.com/new")
+        address.setProperty("text", QJSValue("https://example.com/new"))
         with patch.object(self.reader, "start_jobs"):
             QTest.keyClick(self.window, Qt.Key_Return)
         self.assertEqual(len(self.db.channels()), 2)

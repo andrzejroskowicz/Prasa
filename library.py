@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 class Library:
     def __init__(self, path):
+        self.path = path
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
@@ -46,7 +47,9 @@ class Library:
                 UPDATE feeds SET error=?, name=CASE WHEN custom OR ?='' THEN name ELSE ? END
                 WHERE id=?""", (error, name, name, feed))
             if not cur.rowcount:
-                return
+                return 0
+            count = "SELECT count(*) FROM articles WHERE feed=?"
+            before = self.db.execute(count, (feed,)).fetchone()[0]
             now = int(time.time())
             self.db.executemany("""
                 INSERT INTO articles(feed,uid,title,link,body,author,published)
@@ -54,6 +57,7 @@ class Library:
                 ON CONFLICT(feed,uid) DO UPDATE SET title=excluded.title,
                    link=excluded.link, body=excluded.body, author=excluded.author
                 """, [(feed, *a, now) for a in reversed(articles)])
+            return self.db.execute(count, (feed,)).fetchone()[0] - before
 
     def channels(self):
         return self.db.execute("""
@@ -61,10 +65,10 @@ class Library:
             LEFT JOIN articles ON feed=feeds.id AND seen=0
             GROUP BY feeds.id ORDER BY name COLLATE NOCASE""").fetchall()
 
-    def headlines(self, scope):
+    def headlines(self, scope, keep=None):
         where, args = "", ()
         if scope == "unread":
-            where = "WHERE seen=0"
+            where, args = "WHERE seen=0 OR articles.id=?", (keep,)
         elif scope == "saved":
             where = "WHERE saved=1"
         elif isinstance(scope, int):

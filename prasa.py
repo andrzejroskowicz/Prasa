@@ -2,18 +2,20 @@
 """Prasa — czytnik kanałów RSS dla KDE Plasma."""
 
 import os
+import sqlite3
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from PySide6.QtCore import (QAbstractListModel, QModelIndex, QObject, Property, QRunnable,
-                            QIODevice, QSaveFile, QStandardPaths, QThreadPool, QTimer, QUrl, Qt, Signal, Slot)
+                            QIODevice, QSaveFile, QSettings, QStandardPaths, QThreadPool, QTimer, QUrl, Qt, Signal, Slot)
 from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from desktop import configure_style
+from session import APP_ID, FLATPAK, Session, is_readonly, library_path
 from feeds import MAX_SIZE, download, opml_document, subscriptions, web_url
 from favicons import IconCache
 from library import Library
@@ -86,6 +88,8 @@ class Reader(QObject):
     progressChanged = Signal()
     message = Signal(str)
     iconsChanged = Signal()
+    optionsChanged = Signal()
+    newArticles = Signal(int, int)
 
     def __init__(self, library, cache_dir=None):
         super().__init__()
@@ -102,9 +106,54 @@ class Reader(QObject):
         self.results = Results(self)
         self.results.ready.connect(self.received)
         self.pending = set()
+        self.notifying = set()
+        self.additions = {}
+        self.refresh_problem = ""
+        self.settings = QSettings()
+        self.timer = QTimer(self)
+        self.timer.setInterval(15 * 60 * 1000)
+        self.timer.timeout.connect(self.refresh_periodically)
+        self.periodic = False
+        self.session = None
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(6)
         self.reload()
+
+    @Property("QVariantMap", notify=optionsChanged)
+    def options(self):
+        defaults = {"automatic": True, "startup": True, "notifications": False, "background": False}
+        return {key: self.settings.value("reader/" + key, default, type=bool)
+                for key, default in defaults.items()}
+
+    @Slot(bool, bool, bool, bool)
+    def setOptions(self, automatic, startup, notifications, background):
+        options = dict(automatic=automatic or notifications, startup=startup,
+                       notifications=notifications, background=background or notifications)
+        for key, value in options.items():
+            self.settings.setValue("reader/" + key, value)
+        self.settings.sync()
+        self.optionsChanged.emit()
+        self.schedule()
+
+    def schedule(self):
+        if self.options["automatic"]:
+            self.timer.start()
+        else:
+            self.timer.stop()
+
+    def start(self):
+        self.schedule()
+        if self.options["startup"]:
+            self.refresh()
+
+    @Slot(result=bool)
+    def hideOnClose(self):
+        return bool(self.session and self.session.can_hide())
+
+    @Slot()
+    def quit(self):
+        if self.session:
+            self.session.quit()
 
     @Property("QVariantMap", notify=iconsChanged)
     def icons(self):
@@ -139,15 +188,15 @@ class Reader(QObject):
     def progress(self):
         return f"Odświeżanie… ({len(self.pending)})" if self.pending else self.status
 
-    def reload(self):
+    def reload(self, keep=None):
         rows = [dict(row) for row in self.library.channels()]
         self.cache.load(rows)
         self.channels.replace(rows)
         self.channel_rows = {row["id"]: i for i, row in enumerate(rows)}
         self.unread = sum(row["unread"] for row in rows)
-        self.load_list()
+        self.load_list(keep)
 
-    def load_list(self):
+    def load_list(self, keep=None):
         self.error = ""
         scope = self.scope
         if scope.isdecimal():
@@ -157,7 +206,7 @@ class Reader(QObject):
         else:
             self.title = {"all": "Wszystkie artykuły", "unread": "Nieprzeczytane",
                           "saved": "Zapisane"}[scope]
-        rows = self.library.headlines(scope)
+        rows = self.library.headlines(scope, keep)
         if self.query:
             needle = self.query.casefold()
             rows = [row for row in rows if needle in row["title"].casefold()]
@@ -189,9 +238,8 @@ class Reader(QObject):
             return
         self.index = index
         item = self.topics.items[index]
-        if not item["seen"]:
+        if not item["seen"] and self.write(self.library.set_flags, dict(item, seen=True)):
             item["seen"] = True
-            self.library.set_flags(item)
             self.topics.changed(index)
             channel = self.channel_rows[item["feed"]]
             self.channels.items[channel]["unread"] -= 1
@@ -208,8 +256,10 @@ class Reader(QObject):
         if self.index == -1:
             return
         item = self.topics.items[self.index]
-        item["saved"] = not item["saved"]
-        self.library.set_flags(item)
+        changed = dict(item, saved=not item["saved"])
+        if not self.write(self.library.set_flags, changed):
+            return
+        item["saved"] = changed["saved"]
         if self.scope == "saved" and not item["saved"]:
             self.load_list()
         else:
@@ -225,17 +275,15 @@ class Reader(QObject):
 
     @Slot(str)
     def markRead(self, scope):
-        if scope in ("all", "unread"):
-            self.library.mark_all_read()
-        elif scope.isdecimal():
-            self.library.mark_all_read(int(scope))
-        else:
-            return
-        self.reload()
+        if scope in ("all", "unread") or scope.isdecimal():
+            feed = int(scope) if scope.isdecimal() else None
+            if self.write(self.library.mark_all_read, feed):
+                self.reload()
 
     @Slot(int)
     def removeFeed(self, feed):
-        self.library.remove(feed)
+        if not self.write(self.library.remove, feed):
+            return
         if self.scope == str(feed):
             self.scope = "all"
         self.reload()
@@ -271,7 +319,11 @@ class Reader(QObject):
         self.message.emit(f"Wyeksportowano kanały ({len(self.channels.items)}).")
 
     def subscribe(self, channels):
-        added = self.library.subscribe(channels)
+        try:
+            added = self.library.subscribe(channels)
+        except sqlite3.Error as error:
+            self.message.emit(self.database_error(error))
+            return
         if not added:
             self.message.emit("Kanały są już na liście.")
             return
@@ -281,8 +333,17 @@ class Reader(QObject):
         self.start_jobs(added)
         self.reload()
 
+    def refresh_periodically(self):
+        if not self.pending and self.channel_rows:
+            self.periodic = True
+            self.refresh()
+
     @Slot()
     def refresh(self):
+        if self.pending:
+            return
+        if self.options["notifications"]:
+            self.notifying = set(self.channel_rows)
         self.start_jobs([(c["id"], c["url"]) for c in self.channels.items])
 
     def start_jobs(self, jobs):
@@ -292,19 +353,59 @@ class Reader(QObject):
                 self.pool.start(Fetch(feed, url, self.results))
         self.progressChanged.emit()
 
+    def write(self, operation, *args):
+        try:
+            operation(*args)
+        except sqlite3.Error as error:
+            self.message.emit(self.database_error(error))
+            return False
+        return True
+
+    def database_error(self, error):
+        code = getattr(error, "sqlite_errorname", "SQLite")
+        print(f"Prasa: {self.library.path} ({code}): {error}", file=sys.stderr)
+        if is_readonly(error):
+            return "Baza jest tylko do odczytu. Zamknij Prasę i uruchom ją ponownie."
+        return f"Błąd bazy danych: {error}"
+
     @Slot(int, str, object, str, object)
     def received(self, feed, name, articles, error, icons):
-        self.library.update(feed, name, articles, error)
-        if icons and feed in self.channel_rows:
-            channel = self.channels.items[self.channel_rows[feed]]
-            self.cache.request(feed, channel["url"], icons)
-        self.pending.remove(feed)
+        try:
+            inserted = self.library.update(feed, name, articles, error)
+            if inserted and feed in self.notifying:
+                self.additions[feed] = inserted
+            if icons and feed in self.channel_rows:
+                channel = self.channels.items[self.channel_rows[feed]]
+                self.cache.request(feed, channel["url"], icons)
+        except sqlite3.Error as exc:
+            if not self.refresh_problem:
+                self.refresh_problem = self.database_error(exc)
+        finally:
+            self.notifying.discard(feed)
+            self.pending.discard(feed)
+            self.update_progress()
+
+    def update_progress(self):
         if len(self.pending) % 10 == 0:
-            self.reload()
+            try:
+                self.reload(self.article.get("id") if self.periodic else None)
+            except sqlite3.Error as exc:
+                if not self.refresh_problem:
+                    self.refresh_problem = self.database_error(exc)
         if not self.pending:
+            self.periodic = False
+            counts = [n for key, n in self.additions.items() if key in self.channel_rows]
+            self.additions.clear()
+            if counts and self.options["notifications"]:
+                self.newArticles.emit(sum(counts), len(counts))
             failures = sum(bool(c["error"]) for c in self.channels.items)
-            self.status = (f"Błędy kanałów ({failures})" if failures
-                           else datetime.now().strftime("Odświeżono o %H:%M"))
+            if self.refresh_problem:
+                self.status = "Błąd bazy danych"
+                self.message.emit(self.refresh_problem)
+                self.refresh_problem = ""
+            else:
+                self.status = (f"Błędy kanałów ({failures})" if failures
+                               else datetime.now().strftime("Odświeżono o %H:%M"))
         self.progressChanged.emit()
 
 
@@ -326,16 +427,24 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Prasa")
     app.setOrganizationName("Prasa")
-    app.setDesktopFileName("Prasa")
+    app.setDesktopFileName(APP_ID if FLATPAK else "Prasa")
     app.setWindowIcon(QIcon(str(ROOT / "Prasa.png")))
     configure_style(app)
+    session = Session(app)
+    if session.already_running():
+        return 0
     directory = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
-    directory.mkdir(parents=True, exist_ok=True)
-    reader = Reader(Library(directory / "prasa.sqlite3"))
+    try:
+        path = library_path(directory)
+        reader = Reader(Library(path))
+    except (OSError, sqlite3.Error) as error:
+        QMessageBox.warning(None, "Prasa", f"Nie udało się otworzyć biblioteki.\n{error}")
+        return 1
     engine = load_window(reader)
+    session.attach(reader, engine.rootObjects()[0])
     app.aboutToQuit.connect(reader.pool.clear)
     app.aboutToQuit.connect(reader.cache.stop)
-    QTimer.singleShot(0, reader.refresh)
+    QTimer.singleShot(0, reader.start)
     result = app.exec()
     reader.pool.waitForDone()
     reader.cache.pool.waitForDone()

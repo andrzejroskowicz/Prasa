@@ -8,6 +8,7 @@ Rectangle {
     id: preview
     required property var reader
     required property var addAction
+    property var backAction
     readonly property var story: reader.story
     readonly property int articleId: story.id || 0
     onArticleIdChanged: scroll.contentY = 0
@@ -20,6 +21,7 @@ Rectangle {
         spacing: 0
         PaneHeader {
             title: "Podgląd"
+            leadingAction: preview.backAction
             IconButton {
                 objectName: "bookmark"
                 text: preview.story.saved ? "Usuń z zapisanych (Ctrl+D)" : "Zapisz artykuł (Ctrl+D)"
@@ -60,7 +62,7 @@ Rectangle {
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
                 ColumnLayout {
                     id: article
-                    y: Kirigami.Units.gridUnit * 1.5
+                    y: Kirigami.Units.gridUnit * (scroll.width < 460 ? 0.9 : 1.5)
                     width: Math.min(scroll.width - 2 * y, Kirigami.Units.gridUnit * 42)
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: Kirigami.Units.largeSpacing

@@ -7,6 +7,12 @@ import org.kde.kirigami as Kirigami
 Rectangle {
     id: pane
     required property var reader
+    required property var sidebarAction
+    required property var refreshAction
+    required property var settingsAction
+    property bool showRefresh
+    property bool showSettings
+    signal opened()
     readonly property var icons: reader.icons
     Kirigami.Theme.colorSet: Kirigami.Theme.View
     Kirigami.Theme.inherit: false
@@ -40,12 +46,15 @@ Rectangle {
                 list.positionViewAtIndex(pane.reader.selected, ListView.Contain)
         }
     }
-    Shortcut { sequence: "Escape"; enabled: search.visible; onActivated: pane.closeSearch() }
+    Shortcut { sequence: "Escape"; enabled: search.visible && pane.visible; onActivated: pane.closeSearch() }
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
         PaneHeader {
             title: pane.reader.view.title
+            leadingAction: pane.sidebarAction
+            IconButton { visible: pane.showRefresh; action: pane.refreshAction }
+            IconButton { visible: pane.showSettings; action: pane.settingsAction }
             IconButton {
                 text: "Szukaj w tytułach (Ctrl+F)"
                 icon.name: "edit-find"
@@ -55,6 +64,7 @@ Rectangle {
         Kirigami.SearchField {
             id: search
             objectName: "search"
+            autoAccept: false
             visible: false
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
@@ -64,8 +74,12 @@ Rectangle {
                     pane.reader.search(text)
             }
             onAccepted: {
+                // Przycisk czyszczenia w Kirigami także wysyła accepted.
+                if (!text.trim() || list.count === 0)
+                    return
                 pane.focusList()
                 pane.reader.select(0)
+                pane.opened()
             }
         }
         ListView {
@@ -108,6 +122,7 @@ Rectangle {
                 onClicked: {
                     pane.reader.select(index)
                     pane.focusList()
+                    pane.opened()
                 }
                 QQC.ToolTip.text: entry.title
                 QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
@@ -198,6 +213,7 @@ Rectangle {
                     return "Brak artykułów"
                 }
                 explanation: pane.reader.view.error
+                helpfulAction: pane.reader.view.empty && pane.showRefresh ? pane.sidebarAction : null
             }
         }
     }
