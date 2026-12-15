@@ -25,6 +25,17 @@ def web_url(value, base=""):
     return ""
 
 
+def opml_document(channels):
+    root = ET.Element("opml", version="2.0")
+    ET.SubElement(ET.SubElement(root, "head"), "title").text = "Prasa"
+    body = ET.SubElement(root, "body")
+    for channel in channels:
+        name = channel["name"]
+        ET.SubElement(body, "outline", type="rss", text=name, title=name, xmlUrl=channel["url"])
+    ET.indent(root)
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
 def subscriptions(data):
     if len(data) > MAX_SIZE:
         raise ValueError("Plik OPML przekracza 8 MB.")
@@ -74,11 +85,16 @@ class ArticleHTML(HTMLParser):
         self.parts.append(escape(data))
 
 
-def parse_feed(data, base):
+def parse_feed(data, base, icons=None):
     # BytesIO zapobiega potraktowaniu treści odpowiedzi jako ścieżki lub URL.
     feed = feedparser.parse(io.BytesIO(data), response_headers={"content-location": base})
     if not feed.version and not feed.entries:
         raise ValueError("Nie rozpoznano kanału RSS ani Atom.")
+    if icons is not None:
+        site = web_url(feed.feed.get("link"), base) or urljoin(base, "/")
+        image = feed.feed.get("image")
+        logo = feed.feed.get("logo") or (image.get("href") if isinstance(image, dict) else "")
+        icons.extend((site, web_url(feed.feed.get("icon"), base), web_url(logo, base)))
     articles = []
     for entry in feed.entries:
         link = web_url(entry.get("link"), base)
@@ -113,11 +129,11 @@ class WebRedirects(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download(url):
+def download(url, icons=None):
     request = Request(url, headers={"User-Agent": "Prasa/1.0 (RSS; Linux)",
                                     "Accept-Encoding": "identity"})
     with build_opener(WebRedirects).open(request, timeout=12) as response:
         payload = response.read(MAX_SIZE + 1)
         if len(payload) > MAX_SIZE:
             raise ValueError("Kanał przekracza 8 MB.")
-        return parse_feed(payload, response.url)
+        return parse_feed(payload, response.url, icons)
