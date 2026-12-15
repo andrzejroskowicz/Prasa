@@ -8,12 +8,16 @@ Open the downloaded file in Discover or Warehouse, or run these commands from th
 
 ```sh
 flatpak install --user ./Prasa.flatpak
-flatpak run local.prasa.Reader
+flatpak run io.github.andrzejroskowicz.Prasa
 ```
 
 ![Prasa showing feeds, article titles and a preview](Podglad.png)
 
 [View the compact layout](Podglad-mobile.png)
+
+### Moving from the old Flatpak
+
+If you used `local.prasa.Reader`, quit Prasa completely and run `python3 migrate_flatpak.py` from the source checkout on the host **before opening the new app for the first time**. This copies your feeds, articles, bookmarks, read status and preferences. It leaves the old installation intact and refuses to replace an existing library.
 
 ## Build from source
 

@@ -12,10 +12,10 @@ from PySide6.QtDBus import (QDBusConnection, QDBusMessage, QDBusPendingCallWatch
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QMenu
 
+from app_id import APP_ID
 from i18n import translate as _
 from tray import ACTIONS, QUIT, REFRESH, SHOW, WATCHER, Tray
 
-APP_ID = "local.prasa.Reader"
 PORTAL = "org.freedesktop.portal.Desktop"
 FLATPAK = os.environ.get("FLATPAK_ID") == APP_ID
 

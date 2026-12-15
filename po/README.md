@@ -16,7 +16,7 @@ Translate the `msgstr` entries. Keep placeholders such as `{count}`, `{time}` an
 msgfmt --check --statistics -o /dev/null po/de.po
 ```
 
-[Build and install Prasa](../README.md#build-from-source). Quit any running instance, then preview your language with `flatpak run --env=LANGUAGE=de local.prasa.Reader`. The build automatically includes every PO file in this directory. Only commit the PO file for your language.
+[Build and install Prasa](../README.md#build-from-source). Quit any running instance, then preview your language with `flatpak run --env=LANGUAGE=de io.github.andrzejroskowicz.Prasa`. The build automatically includes every PO file in this directory. Only commit the PO file for your language.
 
 ## Update the template
 

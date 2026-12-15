@@ -36,7 +36,10 @@ jobs:
           ostree init --repo="$repo" --mode=archive-z2
           flatpak build-import-bundle "$repo" Prasa.flatpak
           ostree --repo="$repo" fsck --quiet
-          ostree --repo="$repo" checkout --user-mode app/local.prasa.Reader/x86_64/stable "$RUNNER_TEMP/app"
+          app_id=$(python3 app_id.py)
+          ostree --repo="$repo" checkout --user-mode "app/$app_id/x86_64/stable" "$RUNNER_TEMP/app"
+          grep -Fx "Icon=$app_id" "$RUNNER_TEMP/app/files/share/applications/$app_id.desktop"
+          test -f "$RUNNER_TEMP/app/files/share/icons/hicolor/128x128/apps/$app_id.png"
           cmp dist/Prasa "$RUNNER_TEMP/app/files/bin/prasa"
 
       - name: Package the same Linux build for FlatPark

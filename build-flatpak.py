@@ -7,8 +7,9 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from app_id import APP_ID as APP
+
 ROOT = Path(__file__).resolve().parent
-APP = "local.prasa.Reader"
 ARCH = "x86_64"
 RUNTIME = "26.08"
 
@@ -32,7 +33,10 @@ def build(binary, output):
             languages.append(po.stem)
             shutil.copyfile(po, translations / po.name)
         (translations / "LINGUAS").write_text(" ".join(languages) + "\n")
-        subprocess.run(["msgfmt", "--desktop", "--template", ROOT / "po/Prasa.desktop.in",
+        template = Path(directory) / "Prasa.desktop.in"
+        source = (ROOT / "po/Prasa.desktop.in").read_text()
+        template.write_text(source.replace("@APP_ID@", APP))
+        subprocess.run(["msgfmt", "--desktop", "--template", template,
                         "-d", translations, "-o", files / f"share/applications/{APP}.desktop"],
                        check=True)
         subprocess.run(["flatpak", "build-finish", "--command=prasa", "--share=network",
