@@ -1,0 +1,48 @@
+name: Zbuduj Flatpak
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Zainstaluj narzędzia Flatpaka
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree
+
+      - name: Przetestuj i zbuduj Prasę z Qt i Kirigami
+        run: docker build --file .github/flatpak.Dockerfile --output type=local,dest=dist .
+
+      - name: Zbuduj i zweryfikuj instalator
+        run: |
+          python3 build-flatpak.py --binary dist/Prasa
+          repo="$RUNNER_TEMP/flatpak-repo"
+          ostree init --repo="$repo" --mode=archive-z2
+          flatpak build-import-bundle "$repo" Prasa.flatpak
+          ostree --repo="$repo" fsck --quiet
+          ostree --repo="$repo" checkout --user-mode app/local.prasa.Reader/x86_64/stable "$RUNNER_TEMP/app"
+          cmp dist/Prasa "$RUNNER_TEMP/app/files/bin/prasa"
+
+      - name: Udostępnij Prasa.flatpak
+        uses: actions/upload-artifact@v7
+        with:
+          path: Prasa.flatpak
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

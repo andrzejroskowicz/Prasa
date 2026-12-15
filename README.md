@@ -2,6 +2,10 @@
 
 Czytnik RSS i Atom dla KDE Plasma 6. Interfejs w języku polskim korzysta z Kirigami 6, Qt Quick i kontrolek KDE. Kod pobierania kanałów i lokalna baza SQLite są wspólne z poprzednią wersją.
 
+## Pobieranie Flatpaka z GitHuba
+
+Po każdym pushu do `main` GitHub Actions uruchamia testy, buduje Prasę ze źródeł i sprawdza pakiet dla Linuksa x86-64. Otwórz [Actions → Zbuduj Flatpak](https://github.com/andrzejroskowicz/Prasa/actions/workflows/flatpak.yml), wybierz udane uruchomienie i pobierz **Prasa.flatpak** z sekcji **Artifacts**. Plik jest dostępny przez 30 dni lub krócej, jeśli repozytorium ma niższy limit. Możesz też uruchomić budowanie ręcznie przyciskiem **Run workflow**.
+
 ## Instalacja Flatpaka
 
 W katalogu z plikiem `Prasa.flatpak` uruchom poniższe polecenia. Instalator jest przeznaczony dla Linuksa x86-64. Dodaje własną pozycję w menu KDE. Przy pierwszej instalacji może być potrzebne pobranie `org.freedesktop.Platform` w wersji `26.08` z Flathuba.
