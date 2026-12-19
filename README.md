@@ -2,7 +2,7 @@
 
 A lightweight RSS and Atom reader for KDE Plasma, built with Qt 6 and Kirigami.
 
-**[Download Prasa.flatpak for Linux x86-64](https://github.com/andrzejroskowicz/Prasa/releases/download/stable/Prasa.flatpak)** · [Stable release](https://github.com/andrzejroskowicz/Prasa/releases/tag/stable)
+**[Download Prasa.flatpak for Linux x86-64](https://github.com/andrzejroskowicz/Prasa/releases/latest/download/Prasa.flatpak)** · [Latest release](https://github.com/andrzejroskowicz/Prasa/releases/latest)
 
 Open the downloaded file in Discover or Warehouse, or run these commands from the download folder.
 
@@ -32,7 +32,23 @@ docker build --file .github/flatpak.Dockerfile --output type=local,dest=dist .
 python3 build-flatpak.py --binary dist/Prasa
 ```
 
-The installer is `Prasa.flatpak` in the project root. [GitHub Actions](https://github.com/andrzejroskowicz/Prasa/actions/workflows/flatpak.yml) produces both `Prasa.flatpak` and `Prasa-linux-x86_64.tar.gz` on every push to `main`. The archive contains the same executable, desktop entry and icon for Linux packagers.
+The installer is `Prasa.flatpak` in the project root.
+
+## Releases
+
+[GitHub Actions](https://github.com/andrzejroskowicz/Prasa/actions/workflows/flatpak.yml) tests and builds both packages on every push to `main` and on manual runs. These builds are available as workflow artifacts.
+
+To publish a release, tag the commit you want to ship and push the new tag. Use the format `vMAJOR.MINOR.PATCH`, for example `v1.1.0`.
+
+```sh
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+Once the tests and package checks pass, GitHub publishes the release with generated notes and two downloads.
+
+- `Prasa.flatpak` is the installer for Linux x86-64.
+- `Prasa-linux-x86_64.tar.gz` contains the same executable, desktop entry and icon for FlatPark and other Linux packagers.
 
 ## Translations
 
