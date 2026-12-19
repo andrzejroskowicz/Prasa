@@ -96,6 +96,7 @@ Rectangle {
             Keys.onDownPressed: pane.move(1)
             Keys.onReturnPressed: if (pane.reader.story.link) pane.reader.openLink(pane.reader.story.link)
             QQC.ScrollBar.vertical: QQC.ScrollBar {}
+            ArticleWheel { target: list }
             delegate: QQC.ItemDelegate {
                 id: topic
                 required property var entry

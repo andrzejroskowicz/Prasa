@@ -12,7 +12,7 @@ Rectangle {
     readonly property var story: reader.story
     readonly property int articleId: story.id || 0
     onArticleIdChanged: {
-        scroll.stopScrolling()
+        wheel.stopScrolling()
         scroll.contentY = 0
     }
     Kirigami.Theme.colorSet: Kirigami.Theme.View
@@ -62,20 +62,13 @@ Rectangle {
                 boundsBehavior: Flickable.StopAtBounds
                 contentWidth: width
                 contentHeight: article.implicitHeight + 2 * article.y
-                function stopScrolling() {
-                    wheel.resetMotion()
-                    cancelFlick()
-                }
-
-                onMovementStarted: wheel.resetMotion()
-                onHeightChanged: stopScrolling()
-                onVisibleChanged: if (!visible) stopScrolling()
+                onVisibleChanged: if (!visible) wheel.stopScrolling()
                 QQC.ScrollBar.vertical: QQC.ScrollBar {
-                    onPressedChanged: if (pressed) scroll.stopScrolling()
+                    onPressedChanged: if (pressed) wheel.stopScrolling()
                 }
                 ArticleWheel {
                     id: wheel
-                    viewport: scroll
+                    target: scroll
                 }
                 ColumnLayout {
                     id: article

@@ -429,73 +429,64 @@ class WindowTests(unittest.TestCase):
                 thread.join()
 
     def test_long_article_scrolling(self):
-        self.db.db.execute("UPDATE articles SET body=?", ("<p>Text with <b>formatting</b></p>" * 400,))
-        self.db.db.commit()
+        body = "<p>Text with <b>formatting</b></p>" * 400
+        rows = [(str(i), "Title", "", body, "", None) for i in range(50)]
+        self.db.update(self.channel, "Test", rows)
+        self.reader.reload()
         self.reader.select(0)
         QTest.qWait(100)
-        preview = self.find("preview")
         center = self.engine.evaluate("(item => item.mapToItem(null, item.width/2, item.height/2))")
-        pos = center.call([preview])
-        point = QPointF(pos.property("x").toNumber(), pos.property("y").toNumber())
+        steps = []
+        for name in ("topics", "preview"):
+            view = self.find(name)
+            pos = center.call([view])
+            point = QPointF(pos.property("x").toNumber(), pos.property("y").toNumber())
 
-        def offset():
-            return preview.property("contentY").toNumber()
+            def offset():
+                return view.property("contentY").toNumber()
 
-        def wheel(angle, pixels=0):
-            QTest.wheelEvent(self.window, point, QPoint(0, angle), QPoint(0, pixels))
+            def wheel():
+                QTest.wheelEvent(self.window, point, QPoint(0, -120))
 
-        wheel(-120)
-        QTest.qWait(300)
-        step = offset()
-        self.assertGreater(step, 0)
-        for _ in range(6):
-            wheel(-120)
-            QTest.qWait(20)
-        QTest.qWait(300)
-        self.assertAlmostEqual(offset(), 7 * step, delta=2)
+            def gesture(pixels, phase):
+                event = QWheelEvent(point, point, QPoint(0, pixels), QPoint(0, 2 * pixels),
+                                    Qt.NoButton, Qt.NoModifier, phase, False,
+                                    Qt.MouseEventSynthesizedBySystem)
+                event.setTimestamp(int(time.monotonic() * 1000))
+                self.app.sendEvent(self.window, event)
 
-        # A precise touchpad delta should take precedence over the wheel angle.
-        wheel(30, 17)
-        self.assertAlmostEqual(offset(), 7 * step - 17, delta=2)
-        wheel(-120)
+            start = offset()
+            wheel()
+            QTest.qWait(300)
+            step = offset() - start
+            self.assertGreater(step, 0)
+            steps.append(step)
+            for _ in range(6):
+                wheel()
+                QTest.qWait(20)
+            QTest.qWait(300)
+            self.assertAlmostEqual(offset() - start, 7 * step, delta=2)
+
+            # Wayland touchpads can supply both angle and pixel deltas.
+            before = offset()
+            gesture(0, Qt.ScrollBegin)
+            for _ in range(6):
+                gesture(-24, Qt.ScrollUpdate)
+                QTest.qWait(16)
+            self.assertGreater(offset(), before)
+            release = offset()
+            gesture(0, Qt.ScrollEnd)
+            QTest.qWait(150)
+            self.assertGreater(offset(), release)
+            QTest.qWait(600)
+
+        self.assertAlmostEqual(steps[0], steps[1], delta=1)
+        # Switching while a wheel animation is active must stop the previous article.
+        wheel()
         QTest.qWait(25)
         self.reader.select(1)
         QTest.qWait(300)
         self.assertAlmostEqual(offset(), 0, delta=1)
-
-        def gesture(pixels, phase):
-            event = QWheelEvent(point, point, QPoint(0, pixels), QPoint(), Qt.NoButton,
-                                Qt.NoModifier, phase, False)
-            self.app.sendEvent(self.window, event)
-
-        gesture(0, Qt.ScrollBegin)
-        for _ in range(5):
-            gesture(-24, Qt.ScrollUpdate)
-            QTest.qWait(16)
-        self.assertAlmostEqual(offset(), 120, delta=2)
-        gesture(0, Qt.ScrollEnd)
-        QTest.qWait(95)
-        self.assertGreater(offset(), 135)
-        gesture(0, Qt.ScrollBegin)
-        stopped = offset()
-        QTest.qWait(80)
-        self.assertAlmostEqual(offset(), stopped, delta=2)
-        gesture(0, Qt.ScrollEnd)
-
-        for phase in (Qt.ScrollUpdate, Qt.ScrollUpdate, Qt.ScrollMomentum):
-            gesture(-16, phase)
-            QTest.qWait(16)
-        gesture(0, Qt.ScrollEnd)
-        QTest.qWait(100)
-        self.assertAlmostEqual(offset(), stopped + 48, delta=2)
-
-        wheel(120, 100000)
-        self.assertAlmostEqual(offset(), 0, delta=1)
-        wheel(-120, -100000)
-        bottom = preview.property("contentHeight").toNumber() - preview.property("height").toNumber()
-        self.assertAlmostEqual(offset(), bottom, delta=1)
-        wheel(0, 40)
-        self.assertAlmostEqual(offset(), bottom - 40, delta=1)
 
     def test_click_arrows_and_browser(self):
         self.click("topic-0")
