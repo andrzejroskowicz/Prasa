@@ -241,35 +241,83 @@ Kirigami.ApplicationWindow {
         standardButtons: Kirigami.Dialog.NoButton
         onOpened: {
             address.clear()
-            invalid.visible = false
+            choices.model = []
+            invalid.text = ""
             address.forceActiveFocus()
         }
+        onAboutToHide: root.reader.cancelAdd()
         function submit() {
-            if (root.reader.addFeed(address.text)) {
-                close()
-                topics.focusList()
-            } else {
-                invalid.visible = true
+            if (root.reader.adding) return
+            invalid.text = ""
+            const url = choices.count ? choices.currentValue : address.text
+            if (!root.reader.addFeed(url, !choices.count)) {
+                invalid.text = root.reader.i18n("Enter an HTTP or HTTPS URL.")
                 address.forceActiveFocus()
+            }
+        }
+        Connections {
+            target: root.reader
+            function onFeedChoices(feeds) {
+                choices.model = feeds
+                choices.currentIndex = 0
+                choices.forceActiveFocus()
+            }
+            function onAddFinished(error) {
+                if (error) {
+                    invalid.text = error
+                    address.forceActiveFocus()
+                } else {
+                    addDialog.close()
+                    root.showList()
+                    topics.focusList()
+                }
             }
         }
         QQC.TextField {
             id: address
             objectName: "address"
             Layout.fillWidth: true
-            placeholderText: root.reader.i18n("RSS or Atom feed URL")
+            readOnly: root.reader.adding
+            placeholderText: root.reader.i18n("Website or feed URL")
+            onTextChanged: {
+                choices.model = []
+                invalid.text = ""
+            }
             onAccepted: addDialog.submit()
         }
         QQC.Label {
+            visible: choices.count > 0
+            text: root.reader.i18n("Choose a feed")
+        }
+        QQC.ComboBox {
+            id: choices
+            objectName: "feed-choices"
+            visible: count > 0
+            enabled: !root.reader.adding
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            textRole: "name"
+            valueRole: "url"
+            onActivated: invalid.text = ""
+        }
+        QQC.Label {
+            visible: root.reader.adding
+            text: root.reader.i18n("Checking feed…")
+        }
+        QQC.Label {
             id: invalid
-            visible: false
-            text: root.reader.i18n("Enter an HTTP or HTTPS URL.")
+            objectName: "add-error"
+            Layout.fillWidth: true
+            visible: text.length > 0
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
             color: Kirigami.Theme.negativeTextColor
         }
         customFooterActions: [
             Kirigami.Action {
                 text: root.reader.i18n("Add")
                 icon.name: "list-add"
+                enabled: !root.reader.adding
                 onTriggered: addDialog.submit()
             },
             Kirigami.Action {

@@ -11,6 +11,8 @@ flatpak install --user ./Prasa.flatpak
 flatpak run io.github.andrzejroskowicz.Prasa
 ```
 
+Paste a website address or a direct RSS or Atom URL into **Add Feed**. If the site advertises several feeds, you can choose one. Prasa downloads remote images from the feed when you open an article.
+
 ![Prasa showing feeds, article titles and a preview](Podglad.png)
 
 [View the compact layout](Podglad-mobile.png)

@@ -43,21 +43,34 @@ class Library:
 
     def update(self, feed, name, articles, error=""):
         with self.db:
-            cur = self.db.execute("""
-                UPDATE feeds SET error=?, name=CASE WHEN custom OR ?='' THEN name ELSE ? END
-                WHERE id=?""", (error, name, name, feed))
+            return self._update(feed, name, articles, error)
+
+    def add_verified(self, result):
+        with self.db:
+            cur = self.db.execute(
+                "INSERT OR IGNORE INTO feeds(url,name,custom) VALUES(?,?,0)",
+                (result.url, result.name or urlsplit(result.url).hostname))
             if not cur.rowcount:
-                return 0
-            count = "SELECT count(*) FROM articles WHERE feed=?"
-            before = self.db.execute(count, (feed,)).fetchone()[0]
-            now = int(time.time())
-            self.db.executemany("""
-                INSERT INTO articles(feed,uid,title,link,body,author,published)
-                VALUES(?,?,?,?,?,?,coalesce(?,?))
-                ON CONFLICT(feed,uid) DO UPDATE SET title=excluded.title,
-                   link=excluded.link, body=excluded.body, author=excluded.author
-                """, [(feed, *a, now) for a in reversed(articles)])
-            return self.db.execute(count, (feed,)).fetchone()[0] - before
+                return None
+            self._update(cur.lastrowid, result.name, result.articles, "")
+            return cur.lastrowid
+
+    def _update(self, feed, name, articles, error):
+        cur = self.db.execute("""
+            UPDATE feeds SET error=?, name=CASE WHEN custom OR ?='' THEN name ELSE ? END
+            WHERE id=?""", (error, name, name, feed))
+        if not cur.rowcount:
+            return 0
+        count = "SELECT count(*) FROM articles WHERE feed=?"
+        before = self.db.execute(count, (feed,)).fetchone()[0]
+        now = int(time.time())
+        self.db.executemany("""
+            INSERT INTO articles(feed,uid,title,link,body,author,published)
+            VALUES(?,?,?,?,?,?,coalesce(?,?))
+            ON CONFLICT(feed,uid) DO UPDATE SET title=excluded.title,
+               link=excluded.link, body=excluded.body, author=excluded.author
+            """, [(feed, *a, now) for a in reversed(articles)])
+        return self.db.execute(count, (feed,)).fetchone()[0] - before
 
     def channels(self):
         return self.db.execute("""

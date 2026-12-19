@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import tempfile
 import threading
 import time
@@ -10,13 +11,13 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QUrl
-from PySide6.QtGui import QImage, QWindow
+from PySide6.QtGui import QImage, QWheelEvent, QWindow
 from PySide6.QtQml import QJSValue
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from desktop import apply_colors, configure_style
-from feeds import parse_feed, subscriptions
+from feeds import article_blocks, discover, parse_feed, subscriptions
 from favicons import read_icon
 from library import Library
 from i18n import translate
@@ -54,6 +55,33 @@ class DataTests(unittest.TestCase):
         self.assertNotIn("<img", story[3])
         with self.assertRaises(ValueError):
             parse_feed(b"<html>Error</html>", BASE)
+
+    def test_photo_sources(self):
+        for media in ('<enclosure type="image/webp" url="/photo.webp"/>',
+                      '<media:content medium="image" url="/photo.webp"/>',
+                      '<media:thumbnail url="/photo.webp"/>'):
+            data = (f'<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">'
+                    f'<channel><item><title>A</title>{media}</item></channel></rss>')
+            body = parse_feed(data.encode(), BASE)[1][0][3]
+            self.assertIn("https://example.org/photo.webp", body)
+            self.assertEqual(len(article_blocks(body)), 1)
+        data = RSS.replace(b'file:///tmp/no', b'https://example.org/pixel" width="1', 1)
+        self.assertNotIn("<prasa-image", parse_feed(data, BASE)[1][0][3])
+
+    def test_discovery(self):
+        page = b"""<html><head><base href="/news/">
+          <link rel="alternate" type="application/rss+xml" href="file:///tmp/test">
+          <link rel="ALTERNATE" type="application/rss+xml; charset=utf-8" href="feed">
+          <link rel="alternate" type="application/rss+xml" href="feed"></head></html>"""
+        with patch("feeds.fetch_document", side_effect=[(page, "https://site.org/blog"),
+                                                         (RSS, BASE)]) as fetch:
+            result = discover("https://original.org")
+            self.assertEqual(fetch.call_args.args, ("https://site.org/news/feed",))
+            self.assertEqual(result.url, BASE)
+            self.assertEqual(len(result.articles), 3)
+        with patch("feeds.fetch_document", return_value=(page, BASE)):
+            with self.assertRaises(ValueError):
+                discover(BASE)
 
     def test_opml(self):
         data = b"""<opml version="2.0"><body><outline text="Folder">
@@ -365,6 +393,41 @@ class WindowTests(unittest.TestCase):
             self.window.resize(size)
             QTest.qWait(100)
 
+    def test_article_photo(self):
+        requests = []
+        png = (Path(__file__).parents[1] / "Prasa.png").read_bytes()
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(png)
+
+            def log_message(self, *args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                url = f"http://127.0.0.1:{server.server_port}/photo.png?a=1&amp;b=2"
+                rss = RSS.replace(b'<img src="file:///tmp/no">',
+                                  f'<img src="{url}"><img src="{url}">'.encode())
+                self.db.update(self.channel, *parse_feed(rss, BASE))
+                self.assertEqual(requests, [])
+                self.reader.select(0)
+                deadline = time.monotonic() + 3
+                while self.find("article-photo") is None and time.monotonic() < deadline:
+                    QTest.qWait(20)
+                self.assertIsNotNone(self.find("article-photo"))
+                self.assertGreater(self.find("article-photo").property("height").toNumber(), 0)
+                self.assertEqual(requests, ["/photo.png?a=1&b=2"])
+                self.assertEqual(len(self.reader.story["blocks"]), 3)
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_long_article_scrolling(self):
         self.db.db.execute("UPDATE articles SET body=?", ("<p>Text with <b>formatting</b></p>" * 400,))
         self.db.db.commit()
@@ -399,6 +462,32 @@ class WindowTests(unittest.TestCase):
         self.reader.select(1)
         QTest.qWait(300)
         self.assertAlmostEqual(offset(), 0, delta=1)
+
+        def gesture(pixels, phase):
+            event = QWheelEvent(point, point, QPoint(0, pixels), QPoint(), Qt.NoButton,
+                                Qt.NoModifier, phase, False)
+            self.app.sendEvent(self.window, event)
+
+        gesture(0, Qt.ScrollBegin)
+        for _ in range(5):
+            gesture(-24, Qt.ScrollUpdate)
+            QTest.qWait(16)
+        self.assertAlmostEqual(offset(), 120, delta=2)
+        gesture(0, Qt.ScrollEnd)
+        QTest.qWait(95)
+        self.assertGreater(offset(), 135)
+        gesture(0, Qt.ScrollBegin)
+        stopped = offset()
+        QTest.qWait(80)
+        self.assertAlmostEqual(offset(), stopped, delta=2)
+        gesture(0, Qt.ScrollEnd)
+
+        for phase in (Qt.ScrollUpdate, Qt.ScrollUpdate, Qt.ScrollMomentum):
+            gesture(-16, phase)
+            QTest.qWait(16)
+        gesture(0, Qt.ScrollEnd)
+        QTest.qWait(100)
+        self.assertAlmostEqual(offset(), stopped + 48, delta=2)
 
         wheel(120, 100000)
         self.assertAlmostEqual(offset(), 0, delta=1)
@@ -627,10 +716,57 @@ class WindowTests(unittest.TestCase):
         QTest.keyClick(self.window, Qt.Key_Return)
         self.assertEqual(len(self.db.channels()), 1)
         address.setProperty("text", QJSValue("https://example.com/new"))
-        with patch.object(self.reader, "start_jobs"):
+        url = "https://example.com/new"
+        with patch("feeds.fetch_document", return_value=(b"<html>Error</html>", url)):
             QTest.keyClick(self.window, Qt.Key_Return)
+            self.wait_refresh()
+        self.assertEqual(len(self.db.channels()), 1)
+        self.assertIsNotNone(self.find("add-error"))
+        with patch("feeds.fetch_document", return_value=(RSS, url)), patch.object(self.reader.cache, "request"):
+            QTest.keyClick(self.window, Qt.Key_Return)
+            self.wait_refresh()
         self.assertEqual(len(self.db.channels()), 2)
-        self.assertEqual(self.reader.title, "example.com")
+        self.assertEqual(self.reader.title, "Gazeta")
+
+    def test_choose_feed(self):
+        QTest.keyClick(self.window, Qt.Key_N, Qt.ControlModifier)
+        QTest.qWait(400)
+        url = "https://site.org/"
+        page = b"""<link rel="alternate" type="application/rss+xml" href="/rss" title="RSS">
+                   <link rel="alternate" type="application/atom+xml" href="/atom" title="Atom">"""
+        address = self.find("address")
+        address.setProperty("text", QJSValue(url))
+        with patch("feeds.fetch_document", return_value=(page, url)):
+            QTest.keyClick(self.window, Qt.Key_Return)
+            self.wait_refresh()
+        choices = self.find("feed-choices")
+        self.assertEqual(choices.property("count").toInt(), 2)
+        self.assertEqual(len(self.db.channels()), 1)
+        choices.setProperty("currentIndex", QJSValue(1))
+        with patch("feeds.fetch_document", return_value=(RSS, url + "atom")) as fetch, \
+                patch.object(self.reader.cache, "request"):
+            self.engine.evaluate("(item => item.accepted())").call([address])
+            self.wait_refresh()
+            fetch.assert_called_once_with(url + "atom")
+        self.assertEqual(len(self.db.channels()), 2)
+
+    def test_verified_duplicate_and_rollback(self):
+        with patch("feeds.fetch_document", return_value=(RSS, BASE)):
+            result = discover(BASE)
+        self.assertIsNone(self.db.add_verified(result))
+        result.url = "https://new.example/rss"
+        result.articles.append((None, "Broken", "", "", "", None))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.add_verified(result)
+        self.assertEqual(len(self.db.channels()), 1)
+
+    def test_cancel_check(self):
+        with patch("feeds.fetch_document", return_value=(RSS, "https://other.org/rss")):
+            self.reader.addFeed("https://other.org/rss")
+            self.reader.cancelAdd()
+            self.reader.pool.waitForDone(2000)
+            QTest.qWait(30)
+        self.assertEqual(len(self.db.channels()), 1)
 
     def test_remove_feed(self):
         other = self.add_other()
@@ -642,9 +778,10 @@ class WindowTests(unittest.TestCase):
 
     def wait_refresh(self):
         deadline = time.monotonic() + 4
-        while self.reader.pending and time.monotonic() < deadline:
+        while (self.reader.pending or self.reader.adding) and time.monotonic() < deadline:
             QTest.qWait(20)
         self.assertFalse(self.reader.pending)
+        self.assertFalse(self.reader.adding)
 
     def test_import_and_refresh(self):
         class Handler(BaseHTTPRequestHandler):

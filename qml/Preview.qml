@@ -49,7 +49,7 @@ Rectangle {
                 icon.name: preview.reader.view.empty ? "view-pim-news" : "document-preview"
                 text: preview.reader.view.empty ? preview.reader.i18n("Welcome to Prasa") : preview.reader.i18n("Select an article")
                 explanation: preview.reader.view.empty
-                             ? preview.reader.i18n("Enter an RSS or Atom feed URL or import an OPML file.")
+                             ? preview.reader.i18n("Enter a website or feed URL or import an OPML file.")
                              : preview.reader.i18n("Click a title in the list or use the ↑ and ↓ keys.")
                 helpfulAction: preview.reader.view.empty ? preview.addAction : null
             }
@@ -63,52 +63,19 @@ Rectangle {
                 contentWidth: width
                 contentHeight: article.implicitHeight + 2 * article.y
                 function stopScrolling() {
-                    glide.stop()
+                    wheel.resetMotion()
                     cancelFlick()
                 }
 
-                onMovementStarted: glide.stop()
-                onHeightChanged: glide.stop()
-                onContentHeightChanged: glide.stop()
+                onMovementStarted: wheel.resetMotion()
+                onHeightChanged: stopScrolling()
                 onVisibleChanged: if (!visible) stopScrolling()
                 QQC.ScrollBar.vertical: QQC.ScrollBar {
                     onPressedChanged: if (pressed) scroll.stopScrolling()
                 }
-
-                NumberAnimation {
-                    id: glide
-                    target: scroll
-                    property: "contentY"
-                    duration: Kirigami.Units.shortDuration
-                    easing.type: Easing.OutCubic
-                }
-
-                WheelHandler {
-                    target: null
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onWheel: event => {
-                        const pixels = event.pixelDelta.y
-                        const angle = event.angleDelta.y
-                        if (!pixels && !angle) {
-                            event.accepted = false
-                            return
-                        }
-                        // Accumulate wheel ticks against the destination, not the current frame.
-                        const step = Math.min(scroll.height * 0.85,
-                                              2 * Kirigami.Units.gridUnit * Qt.styleHints.wheelScrollLines)
-                        const delta = pixels || angle * step / 120
-                        const continuing = glide.running && (glide.to - scroll.contentY) * delta < 0
-                        const start = continuing && !pixels ? glide.to : scroll.contentY
-                        const end = Math.max(0, Math.min(scroll.contentHeight - scroll.height, start - delta))
-                        scroll.stopScrolling()
-                        if (pixels || Kirigami.Units.shortDuration === 0) {
-                            scroll.contentY = end
-                        } else {
-                            glide.to = end
-                            glide.start()
-                        }
-                        event.accepted = true
-                    }
+                ArticleWheel {
+                    id: wheel
+                    viewport: scroll
                 }
                 ColumnLayout {
                     id: article
@@ -161,23 +128,46 @@ Rectangle {
                         Layout.topMargin: Kirigami.Units.largeSpacing
                         Layout.bottomMargin: Kirigami.Units.largeSpacing
                     }
-                    TextEdit {
-                        id: body
-                        objectName: "body"
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        readOnly: true
-                        selectByMouse: true
-                        wrapMode: TextEdit.Wrap
-                        textFormat: TextEdit.RichText
-                        color: Kirigami.Theme.textColor
-                        selectionColor: Kirigami.Theme.highlightColor
-                        selectedTextColor: Kirigami.Theme.highlightedTextColor
-                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2
-                        text: "<style>a {color:" + Kirigami.Theme.linkColor + "} p {line-height:145%}</style>"
-                              + (preview.story.body || preview.reader.i18n("This feed does not include the article text."))
-                        onLinkActivated: link => preview.reader.openLink(link)
-                        HoverHandler { cursorShape: body.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                    Repeater {
+                        model: preview.story.blocks?.length ? preview.story.blocks
+                            : [{html: preview.reader.i18n("This feed does not include the article text.")}]
+                        delegate: ColumnLayout {
+                            id: block
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            visible: !!modelData.html || photo.status === Image.Ready
+                            Image {
+                                id: photo
+                                objectName: "article-photo"
+                                source: block.modelData.image || ""
+                                asynchronous: true
+                                visible: status === Image.Ready
+                                fillMode: Image.PreserveAspectFit
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredHeight: Math.min(implicitHeight, width * implicitHeight / Math.max(1, implicitWidth))
+                            }
+                            TextEdit {
+                                id: body
+                                visible: !!block.modelData.html
+                                objectName: "body"
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.Wrap
+                                textFormat: TextEdit.RichText
+                                color: Kirigami.Theme.textColor
+                                selectionColor: Kirigami.Theme.highlightColor
+                                selectedTextColor: Kirigami.Theme.highlightedTextColor
+                                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2
+                                text: "<style>a {color:" + Kirigami.Theme.linkColor + "} p {line-height:145%}</style>"
+                                      + (block.modelData.html || "")
+                                onLinkActivated: link => preview.reader.openLink(link)
+                                HoverHandler { cursorShape: body.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                            }
+                        }
                     }
                 }
             }

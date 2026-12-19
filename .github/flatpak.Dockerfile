@@ -3,7 +3,7 @@ FROM archlinux:base AS build
 # Install Qt, PySide6 and the QML modules from the same distribution.
 RUN pacman -Syu --noconfirm --needed \
     binutils dbus gettext python-pip pyside6 python-feedparser python-dbus-next \
-    qt6-declarative qt6-5compat qt6-svg qt6-wayland kirigami qqc2-desktop-style \
+    qt6-declarative qt6-5compat qt6-svg qt6-imageformats qt6-wayland kirigami qqc2-desktop-style \
     sonnet breeze breeze-icons kiconthemes ttf-dejavu \
     && python -m venv --without-pip --system-site-packages /opt/build \
     && python -m pip --python /opt/build install --no-cache-dir pyinstaller \

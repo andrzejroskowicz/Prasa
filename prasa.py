@@ -17,7 +17,8 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from i18n import translate as _
 from desktop import configure_style
 from session import APP_ID, FLATPAK, Session, is_readonly, library_path
-from feeds import MAX_SIZE, download, opml_document, subscriptions, web_url
+from photos import Photos
+from feeds import MAX_SIZE, article_blocks, discover, download, opml_document, subscriptions, web_url
 from favicons import IconCache
 from library import Library
 
@@ -26,6 +27,24 @@ ROOT = Path(__file__).resolve().parent
 
 class Results(QObject):
     ready = Signal(int, str, object, str, object)
+    checked = Signal(int, object, str)
+
+
+class CheckFeed(QRunnable):
+    def __init__(self, token, url, allow_page, results):
+        super().__init__()
+        self.token, self.url = token, url
+        self.allow_page, self.results = allow_page, results
+
+    def run(self):
+        try:
+            result = discover(self.url, self.allow_page)
+        except ValueError as exc:
+            self.results.checked.emit(self.token, None, str(exc) or _("Download failed"))
+        except Exception:
+            self.results.checked.emit(self.token, None, _("Download failed"))
+        else:
+            self.results.checked.emit(self.token, result, "")
 
 
 class Fetch(QRunnable):
@@ -88,6 +107,9 @@ class Reader(QObject):
     selectionChanged = Signal()
     progressChanged = Signal()
     message = Signal(str)
+    addChanged = Signal()
+    addFinished = Signal(str)
+    feedChoices = Signal("QVariantList")
     iconsChanged = Signal()
     optionsChanged = Signal()
     newArticles = Signal(int, int)
@@ -106,6 +128,9 @@ class Reader(QObject):
         self.status = ""
         self.results = Results(self)
         self.results.ready.connect(self.received)
+        self.results.checked.connect(self.checked)
+        self.check_id = 0
+        self.checking = False
         self.pending = set()
         self.notifying = set()
         self.additions = {}
@@ -252,6 +277,7 @@ class Reader(QObject):
             self.unread -= 1
             self.viewChanged.emit()
         self.article = dict(self.library.article(item["id"]))
+        self.article["blocks"] = article_blocks(self.article.pop("body"))
         self.article["name"] = item["name"]
         self.article["date"] = datetime.fromtimestamp(item["published"]).strftime("%d.%m.%Y  ·  %H:%M")
         self.selectionChanged.emit()
@@ -293,13 +319,53 @@ class Reader(QObject):
             self.scope = "all"
         self.reload()
 
-    @Slot(str, result=bool)
-    def addFeed(self, value):
+    @Property(bool, notify=addChanged)
+    def adding(self):
+        return self.checking
+
+    @Slot()
+    def cancelAdd(self):
+        self.check_id += 1
+        self.checking = False
+        self.addChanged.emit()
+
+    @Slot(str, bool, result=bool)
+    def addFeed(self, value, allow_page=True):
         url = web_url(value)
-        if not url:
+        if not url or self.checking:
             return False
-        self.subscribe({url: ""})
+        self.check_id += 1
+        self.checking = True
+        self.addChanged.emit()
+        self.pool.start(CheckFeed(self.check_id, url, allow_page, self.results))
         return True
+
+    @Slot(int, object, str)
+    def checked(self, token, result, error):
+        if token != self.check_id:
+            return
+        self.checking = False
+        self.addChanged.emit()
+        if error:
+            self.addFinished.emit(error)
+            return
+        if isinstance(result, list):
+            self.feedChoices.emit(result)
+            return
+        try:
+            feed = self.library.add_verified(result)
+        except sqlite3.Error as exc:
+            self.addFinished.emit(self.database_error(exc))
+            return
+        if feed is None:
+            self.addFinished.emit(_("This feed is already on the list."))
+            return
+        self.scope = str(feed)
+        self.article = {}
+        self.query = ""
+        self.reload()
+        self.cache.request(feed, result.url, result.icons)
+        self.addFinished.emit("")
 
     @Slot(QUrl)
     def importOpml(self, url):
@@ -416,6 +482,7 @@ class Reader(QObject):
 
 def load_window(reader):
     engine = QQmlApplicationEngine()
+    engine.addImageProvider("photos", Photos())
     reader.setParent(engine)
     engine.setInitialProperties({"reader": reader})
     engine.load(QUrl.fromLocalFile(str(ROOT / "qml" / "Main.qml")))

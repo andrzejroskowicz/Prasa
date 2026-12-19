@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Prasa\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 10:16+0100\n"
+"POT-Creation-Date: 2026-12-19 09:22+0100\n"
 "PO-Revision-Date: 2026-12-15 10:00+0100\n"
 "Last-Translator: Prasa contributors\n"
 "Language-Team: Polish\n"
@@ -14,113 +14,117 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 "
 "|| n%100>14) ? 1 : 2);\n"
 
-#: feeds.py:43
+#: feeds.py:46
 msgid "The OPML file exceeds 8 MB."
 msgstr "Plik OPML przekracza 8 MB."
 
-#: feeds.py:47
+#: feeds.py:50
 msgid "Could not read the XML file."
 msgstr "Nie można odczytać pliku XML."
 
-#: feeds.py:49
+#: feeds.py:52
 msgid "This is not an OPML file."
 msgstr "To nie jest plik OPML."
 
-#: feeds.py:59
+#: feeds.py:62
 msgid "No HTTP or HTTPS feeds were found in this file."
 msgstr "W pliku nie znaleziono kanałów HTTP lub HTTPS."
 
-#: feeds.py:94
+#: feeds.py:136 feeds.py:254 feeds.py:258
 msgid "Unrecognized RSS or Atom feed."
 msgstr "Nie rozpoznano kanału RSS ani Atom."
 
-#: feeds.py:122
+#: feeds.py:173
 msgid "Untitled"
 msgstr "Bez tytułu"
 
-#: feeds.py:130
+#: feeds.py:181
 msgid "Redirect to an unsupported address."
 msgstr "Niedozwolony adres przekierowania."
 
-#: feeds.py:140
+#: feeds.py:191
 msgid "The feed exceeds 8 MB."
 msgstr "Kanał przekracza 8 MB."
 
-#: prasa.py:41
+#: prasa.py:43 prasa.py:45 prasa.py:60
 msgid "Download failed"
 msgstr "Błąd pobierania"
 
-#: prasa.py:52
+#: prasa.py:71
 msgid "Yesterday"
 msgstr "Wczoraj"
 
-#: prasa.py:194
+#: prasa.py:219
 #, python-brace-format
 msgid "Refreshing… ({count})"
 msgstr "Odświeżanie… ({count})"
 
-#: prasa.py:212 qml/Sidebar.qml:129
+#: prasa.py:237 qml/Sidebar.qml:129
 msgid "All Articles"
 msgstr "Wszystkie artykuły"
 
-#: prasa.py:212 qml/Sidebar.qml:130
+#: prasa.py:237 qml/Sidebar.qml:130
 msgid "Unread"
 msgstr "Nieprzeczytane"
 
-#: prasa.py:213 qml/Sidebar.qml:131
+#: prasa.py:238 qml/Sidebar.qml:131
 msgid "Saved"
 msgstr "Zapisane"
 
-#: prasa.py:279
+#: prasa.py:305
 msgid "Could not open the browser."
 msgstr "Nie udało się otworzyć przeglądarki."
 
-#: prasa.py:317
+#: prasa.py:361
+msgid "This feed is already on the list."
+msgstr "Ten kanał jest już na liście."
+
+#: prasa.py:383
 msgid "Choose a local OPML file."
 msgstr "Wybierz lokalny plik OPML."
 
-#: prasa.py:322
+#: prasa.py:388
 #, python-brace-format
 msgid "Could not save the OPML file. {error}"
 msgstr "Nie udało się zapisać OPML. {error}"
 
-#: prasa.py:324
+#: prasa.py:390
 #, python-brace-format
 msgid "Feeds exported: {count}"
 msgstr "Wyeksportowano kanały ({count})."
 
-#: prasa.py:333
+#: prasa.py:399
 msgid "These feeds are already on the list."
 msgstr "Kanały są już na liście."
 
-#: prasa.py:373
+#: prasa.py:439
 msgid "The database is read-only. Quit Prasa and reopen it."
 msgstr "Baza jest tylko do odczytu. Zamknij Prasę i uruchom ją ponownie."
 
-#: prasa.py:374
+#: prasa.py:440
 #, python-brace-format
 msgid "Database error: {error}"
 msgstr "Błąd bazy danych: {error}"
 
-#: prasa.py:408
+#: prasa.py:474
 msgid "Database error"
 msgstr "Błąd bazy danych"
 
-#: prasa.py:412
+#: prasa.py:478
 #, python-brace-format
 msgid "Feed errors ({count})"
 msgstr "Błędy kanałów ({count})"
 
-#: prasa.py:413
+#: prasa.py:479
 #, python-brace-format
 msgid "Refreshed at {time}"
 msgstr "Odświeżono o {time}"
 
-#: prasa.py:423
+#: prasa.py:490
 msgid "Could not load the Kirigami interface."
 msgstr "Nie udało się załadować interfejsu Kirigami."
 
-#: prasa.py:445
+#: prasa.py:512
 #, python-brace-format
 msgid "Could not open the library. {error}"
 msgstr "Nie udało się otworzyć biblioteki. {error}"
@@ -203,19 +207,27 @@ msgstr "Wszystkie pliki"
 msgid "OPML file"
 msgstr "Plik OPML"
 
-#: qml/Main.qml:260
-msgid "RSS or Atom feed URL"
-msgstr "Adres URL kanału RSS lub Atom"
-
-#: qml/Main.qml:266
+#: qml/Main.qml:254
 msgid "Enter an HTTP or HTTPS URL."
 msgstr "Podaj adres z http:// lub https://."
 
-#: qml/Main.qml:271
+#: qml/Main.qml:281
+msgid "Website or feed URL"
+msgstr "Adres strony lub kanału"
+
+#: qml/Main.qml:290
+msgid "Choose a feed"
+msgstr "Wybierz kanał"
+
+#: qml/Main.qml:305
+msgid "Checking feed…"
+msgstr "Sprawdzanie kanału…"
+
+#: qml/Main.qml:318
 msgid "Add"
 msgstr "Dodaj"
 
-#: qml/Main.qml:276 qml/Preferences.qml:85 qml/Sidebar.qml:262
+#: qml/Main.qml:324 qml/Preferences.qml:85 qml/Sidebar.qml:262
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -251,39 +263,39 @@ msgstr ""
 msgid "Done"
 msgstr "Gotowe"
 
-#: qml/Preview.qml:23
+#: qml/Preview.qml:26
 msgid "Preview"
 msgstr "Podgląd"
 
-#: qml/Preview.qml:27
+#: qml/Preview.qml:30
 msgid "Remove from Saved (Ctrl+D)"
 msgstr "Usuń z zapisanych (Ctrl+D)"
 
-#: qml/Preview.qml:27
+#: qml/Preview.qml:30
 msgid "Save Article (Ctrl+D)"
 msgstr "Zapisz artykuł (Ctrl+D)"
 
-#: qml/Preview.qml:33
+#: qml/Preview.qml:36
 msgid "Open in Browser"
 msgstr "Otwórz w przeglądarce"
 
-#: qml/Preview.qml:47
+#: qml/Preview.qml:50
 msgid "Welcome to Prasa"
 msgstr "Witaj w Prasie"
 
-#: qml/Preview.qml:47
+#: qml/Preview.qml:50
 msgid "Select an article"
 msgstr "Wybierz artykuł"
 
-#: qml/Preview.qml:49
-msgid "Enter an RSS or Atom feed URL or import an OPML file."
-msgstr "Podaj adres kanału RSS lub Atom albo zaimportuj plik OPML."
+#: qml/Preview.qml:52
+msgid "Enter a website or feed URL or import an OPML file."
+msgstr "Podaj adres strony lub kanału albo zaimportuj plik OPML."
 
-#: qml/Preview.qml:50
+#: qml/Preview.qml:53
 msgid "Click a title in the list or use the ↑ and ↓ keys."
 msgstr "Kliknij tytuł na liście lub użyj strzałek ↑ i ↓."
 
-#: qml/Preview.qml:128
+#: qml/Preview.qml:133
 msgid "This feed does not include the article text."
 msgstr "Ten kanał nie udostępnia treści artykułu."
 
