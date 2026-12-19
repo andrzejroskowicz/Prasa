@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEvent, QPointF, Qt, QUrl
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QImage, QWindow
 from PySide6.QtQml import QJSValue
 from PySide6.QtTest import QTest
@@ -364,6 +364,49 @@ class WindowTests(unittest.TestCase):
         finally:
             self.window.resize(size)
             QTest.qWait(100)
+
+    def test_long_article_scrolling(self):
+        self.db.db.execute("UPDATE articles SET body=?", ("<p>Text with <b>formatting</b></p>" * 400,))
+        self.db.db.commit()
+        self.reader.select(0)
+        QTest.qWait(100)
+        preview = self.find("preview")
+        center = self.engine.evaluate("(item => item.mapToItem(null, item.width/2, item.height/2))")
+        pos = center.call([preview])
+        point = QPointF(pos.property("x").toNumber(), pos.property("y").toNumber())
+
+        def offset():
+            return preview.property("contentY").toNumber()
+
+        def wheel(angle, pixels=0):
+            QTest.wheelEvent(self.window, point, QPoint(0, angle), QPoint(0, pixels))
+
+        wheel(-120)
+        QTest.qWait(300)
+        step = offset()
+        self.assertGreater(step, 0)
+        for _ in range(6):
+            wheel(-120)
+            QTest.qWait(20)
+        QTest.qWait(300)
+        self.assertAlmostEqual(offset(), 7 * step, delta=2)
+
+        # A precise touchpad delta should take precedence over the wheel angle.
+        wheel(30, 17)
+        self.assertAlmostEqual(offset(), 7 * step - 17, delta=2)
+        wheel(-120)
+        QTest.qWait(25)
+        self.reader.select(1)
+        QTest.qWait(300)
+        self.assertAlmostEqual(offset(), 0, delta=1)
+
+        wheel(120, 100000)
+        self.assertAlmostEqual(offset(), 0, delta=1)
+        wheel(-120, -100000)
+        bottom = preview.property("contentHeight").toNumber() - preview.property("height").toNumber()
+        self.assertAlmostEqual(offset(), bottom, delta=1)
+        wheel(0, 40)
+        self.assertAlmostEqual(offset(), bottom - 40, delta=1)
 
     def test_click_arrows_and_browser(self):
         self.click("topic-0")

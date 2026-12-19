@@ -11,7 +11,10 @@ Rectangle {
     property var backAction
     readonly property var story: reader.story
     readonly property int articleId: story.id || 0
-    onArticleIdChanged: scroll.contentY = 0
+    onArticleIdChanged: {
+        scroll.stopScrolling()
+        scroll.contentY = 0
+    }
     Kirigami.Theme.colorSet: Kirigami.Theme.View
     Kirigami.Theme.inherit: false
     color: Kirigami.Theme.backgroundColor
@@ -59,7 +62,54 @@ Rectangle {
                 boundsBehavior: Flickable.StopAtBounds
                 contentWidth: width
                 contentHeight: article.implicitHeight + 2 * article.y
-                QQC.ScrollBar.vertical: QQC.ScrollBar {}
+                function stopScrolling() {
+                    glide.stop()
+                    cancelFlick()
+                }
+
+                onMovementStarted: glide.stop()
+                onHeightChanged: glide.stop()
+                onContentHeightChanged: glide.stop()
+                onVisibleChanged: if (!visible) stopScrolling()
+                QQC.ScrollBar.vertical: QQC.ScrollBar {
+                    onPressedChanged: if (pressed) scroll.stopScrolling()
+                }
+
+                NumberAnimation {
+                    id: glide
+                    target: scroll
+                    property: "contentY"
+                    duration: Kirigami.Units.shortDuration
+                    easing.type: Easing.OutCubic
+                }
+
+                WheelHandler {
+                    target: null
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => {
+                        const pixels = event.pixelDelta.y
+                        const angle = event.angleDelta.y
+                        if (!pixels && !angle) {
+                            event.accepted = false
+                            return
+                        }
+                        // Accumulate wheel ticks against the destination, not the current frame.
+                        const step = Math.min(scroll.height * 0.85,
+                                              2 * Kirigami.Units.gridUnit * Qt.styleHints.wheelScrollLines)
+                        const delta = pixels || angle * step / 120
+                        const continuing = glide.running && (glide.to - scroll.contentY) * delta < 0
+                        const start = continuing && !pixels ? glide.to : scroll.contentY
+                        const end = Math.max(0, Math.min(scroll.contentHeight - scroll.height, start - delta))
+                        scroll.stopScrolling()
+                        if (pixels || Kirigami.Units.shortDuration === 0) {
+                            scroll.contentY = end
+                        } else {
+                            glide.to = end
+                            glide.start()
+                        }
+                        event.accepted = true
+                    }
+                }
                 ColumnLayout {
                     id: article
                     y: Kirigami.Units.gridUnit * (scroll.width < 460 ? 0.9 : 1.5)
