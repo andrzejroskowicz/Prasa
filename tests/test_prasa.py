@@ -10,9 +10,10 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QUrl
-from PySide6.QtGui import QIcon, QImage, QWheelEvent, QWindow
+from PySide6.QtCore import QEvent, QPoint, QPointF, QStandardPaths, Qt, QUrl
+from PySide6.QtGui import QImage, QPainter, QWheelEvent, QWindow
 from PySide6.QtQml import QJSValue
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -559,26 +560,24 @@ class WindowTests(unittest.TestCase):
             self.app.setPalette(palette)
 
     def test_symbolic_tray_icon(self):
-        palette, theme = self.app.palette(), QIcon.themeName()
-        path = Path(self.folder.name) / "tray.colors"
-        try:
-            for name, bg, fg, dark in (("breeze", "239,240,241", "35,38,41", False),
-                                       ("breeze-dark", "35,38,41", "239,240,241", True)):
-                path.write_text(f"[Colors:Window]\nBackgroundNormal={bg}\nForegroundNormal={fg}\n"
-                                f"[Icons]\nTheme={name}\n")
-                apply_colors(self.app, path, refresh=True)
-                QTest.qWait(120)
-                image = QIcon.fromTheme("rss-symbolic").pixmap(22).toImage()
-                self.assertFalse(image.isNull())
+        # Plasma resolves IconName on the host (see test_tray.py). Render the
+        # installed Breeze assets without relying on the offscreen Qt icon cache.
+        for theme, dark in (("breeze", False), ("breeze-dark", True)):
+            with self.subTest(theme=theme):
+                relative = f"icons/{theme}/actions/22/rss-symbolic.svg"
+                path = QStandardPaths.locate(QStandardPaths.GenericDataLocation, relative)
+                self.assertTrue(path, f"Missing {relative} from breeze-icons")
+                renderer = QSvgRenderer(path)
+                self.assertTrue(renderer.isValid(), path)
+                image = QImage(22, 22, QImage.Format_ARGB32_Premultiplied)
+                image.fill(Qt.transparent)
+                with QPainter(image) as painter:
+                    renderer.render(painter)
                 pixels = [image.pixelColor(x, y) for x in range(image.width())
                           for y in range(image.height()) if image.pixelColor(x, y).alpha() > 200]
-                self.assertTrue(pixels)
+                self.assertTrue(pixels, path)
                 level = sum(color.lightnessF() for color in pixels) / len(pixels)
-                self.assertGreater(level if dark else 1 - level, 0.6)
-        finally:
-            self.app.setProperty("KDE_COLOR_SCHEME_PATH", "")
-            self.app.setPalette(palette)
-            QIcon.setThemeName(theme)
+                self.assertGreater(level if dark else 1 - level, 0.6, path)
 
     def test_active_header(self):
         path = Path(self.folder.name) / "headers.colors"
