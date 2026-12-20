@@ -123,6 +123,7 @@ class Reader(QObject):
         self.channels = Rows(self)
         self.topics = Rows(self)
         self.scope = "all"
+        self.article_filter = "all"
         self.query = ""
         self.index = -1
         self.article = {}
@@ -208,7 +209,9 @@ class Reader(QObject):
 
     @Property("QVariantMap", notify=viewChanged)
     def view(self):
-        return {"scope": self.scope, "title": self.title, "unread": self.unread,
+        unread = self.current_channel["unread"] if self.current_channel else self.unread
+        return {"scope": self.scope, "filter": self.article_filter, "title": self.title,
+                "unread": unread, "totalUnread": self.unread,
                 "empty": not self.channels.items, "error": self.error, "query": self.query}
 
     @Property("QVariantMap", notify=selectionChanged)
@@ -236,16 +239,14 @@ class Reader(QObject):
         self.load_list(keep)
 
     def load_list(self, keep=None):
-        self.error = ""
-        scope = self.scope
-        if scope.isdecimal():
-            scope = int(scope)
-            channel = self.channels.items[self.channel_rows[scope]]
-            self.title, self.error = channel["name"], channel["error"]
+        feed = None if self.scope == "all" else int(self.scope)
+        self.current_channel = None if feed is None else self.channels.items[self.channel_rows[feed]]
+        if self.current_channel:
+            self.title = self.current_channel["name"]
+            self.error = self.current_channel["error"]
         else:
-            self.title = {"all": _("All Articles"), "unread": _("Unread"),
-                          "saved": _("Saved")}[scope]
-        rows = self.library.headlines(scope, keep)
+            self.title, self.error = _("All Feeds"), ""
+        rows = self.library.headlines(self.article_filter, feed=feed, keep=keep)
         if self.query:
             needle = self.query.casefold()
             rows = [row for row in rows if needle in row["title"].casefold()]
@@ -261,8 +262,17 @@ class Reader(QObject):
 
     @Slot(str)
     def changeScope(self, scope):
+        if scope != "all" and (not scope.isdecimal() or int(scope) not in self.channel_rows):
+            return
         if scope != self.scope:
             self.scope = scope
+            self.article = {}
+            self.load_list()
+
+    @Slot(str)
+    def changeFilter(self, value):
+        if value in ("all", "unread", "saved") and value != self.article_filter:
+            self.article_filter = value
             self.article = {}
             self.load_list()
 
@@ -300,7 +310,7 @@ class Reader(QObject):
         if not self.write(self.library.set_flags, changed):
             return
         item["saved"] = changed["saved"]
-        if self.scope == "saved" and not item["saved"]:
+        if self.article_filter == "saved" and not item["saved"]:
             self.load_list()
         else:
             self.topics.changed(self.index)
@@ -315,7 +325,7 @@ class Reader(QObject):
 
     @Slot(str)
     def markRead(self, scope):
-        if scope in ("all", "unread") or scope.isdecimal():
+        if scope == "all" or scope.isdecimal():
             feed = int(scope) if scope.isdecimal() else None
             if self.write(self.library.mark_all_read, feed):
                 self.reload()
@@ -371,6 +381,7 @@ class Reader(QObject):
             return
         self.scope = str(feed)
         self.article = {}
+        self.article_filter = "all"
         self.query = ""
         self.reload()
         self.cache.request(feed, result.url, result.icons)
@@ -409,6 +420,7 @@ class Reader(QObject):
             return
         self.scope = str(added[0][0]) if len(added) == 1 else "all"
         self.article = {}
+        self.article_filter = "all"
         self.query = ""
         self.start_jobs(added)
         self.reload()

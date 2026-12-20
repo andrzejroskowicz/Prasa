@@ -123,7 +123,7 @@ class DataTests(unittest.TestCase):
             self.addCleanup(db.db.close)
             channel = db.subscribe({BASE: "Przykład"})[0][0]
             db.update(channel, *parse_feed(RSS, BASE))
-            row = db.headlines(channel)[0]
+            row = db.headlines(feed=channel)[0]
             row.update(saved=True, seen=True)
             db.set_flags(row)
             import_previous_library(dest)
@@ -146,7 +146,7 @@ class DataTests(unittest.TestCase):
                 db = Library(source)
                 feed = db.subscribe({BASE: "Moje wiadomości"})[0][0]
                 db.update(feed, *parse_feed(RSS, BASE))
-                row = db.headlines(feed)[0]
+                row = db.headlines(feed=feed)[0]
                 row.update(saved=True, seen=True)
                 db.set_flags(row)
                 db.db.execute("PRAGMA user_version=17")
@@ -184,7 +184,7 @@ class DataTests(unittest.TestCase):
             channel = library.subscribe({BASE: ""})[0][0]
             self.assertFalse(library.subscribe({BASE: ""}))
             library.update(channel, *parse_feed(RSS, BASE))
-            item = library.headlines(channel)[0]
+            item = library.headlines(feed=channel)[0]
             item.update(seen=True, saved=True)
             library.set_flags(item)
             library.db.close()
@@ -326,8 +326,8 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(reader.busy)
         self.assertEqual(reader.progress, translate("Database error"))
         self.assertEqual(notices, [(1, 1)])
-        self.assertEqual(len(self.db.headlines(self.channel)), 4)
-        self.assertEqual(len(self.db.headlines(other)), 3)
+        self.assertEqual(len(self.db.headlines(feed=self.channel)), 4)
+        self.assertEqual(len(self.db.headlines(feed=other)), 3)
 
     def test_readonly_keeps_unread_count_and_bookmarks(self):
         self.db.db.execute("PRAGMA query_only=ON")
@@ -347,7 +347,7 @@ class WindowTests(unittest.TestCase):
         reader.setOptions(True, False, True, True)
         notices = []
         reader.newArticles.connect(lambda n, feeds: notices.append((n, feeds)))
-        reader.changeScope("unread")
+        reader.changeFilter("unread")
         reader.select(0)
         selected = reader.story["id"]
         fresh = [("a", "Nowy", "", "", "", None), ("b", "Kolejny", "", "", "", None)]
@@ -420,14 +420,15 @@ class WindowTests(unittest.TestCase):
             self.assertIsNone(self.find("topics"))
             self.click("leading-" + translate("Preview"))
             QTest.qWait(100)
-            self.click("leading-" + translate("All Articles"))
+            self.click("leading-" + translate("All Feeds"))
             QTest.qWait(350)
             self.click("scope-" + str(self.channel))
             QTest.qWait(350)
             self.assertEqual(self.reader.scope, str(self.channel))
-            self.click("scope-unread")
+            self.click("filter-unread")
             QTest.qWait(350)
-            self.assertEqual(self.reader.scope, "unread")
+            self.assertEqual(self.reader.scope, str(self.channel))
+            self.assertEqual(self.reader.view["filter"], "unread")
             self.assertIsNotNone(self.find("topics"))
             self.assertEqual(self.reader.topics.rowCount(), 2)
         finally:
@@ -658,19 +659,19 @@ class WindowTests(unittest.TestCase):
                 thread.join()
 
     def test_unread_navigation(self):
-        self.click("scope-unread")
+        self.click("filter-unread")
         self.assertEqual(self.reader.selected, -1)
         QTest.keyClick(self.window, Qt.Key_Down)
         self.assertEqual(self.reader.story["title"], "Żółta łódź")
         QTest.keyClick(self.window, Qt.Key_Down)
         self.assertEqual(self.reader.story["title"], "Drugi")
-        self.click("scope-all")
-        self.click("scope-unread")
+        self.click("filter-all")
+        self.click("filter-unread")
         self.assertEqual(self.reader.topics.rowCount(), 1)
         self.assertEqual(self.reader.selected, -1)
 
-    def menu(self, scope, choose=True):
-        self.click(f"scope-{scope}", Qt.RightButton)
+    def menu(self, target, choose=True):
+        self.click(target, Qt.RightButton)
         QTest.qWait(120)
         action = self.find("mark-read")
         self.assertIsNotNone(action)
@@ -690,14 +691,69 @@ class WindowTests(unittest.TestCase):
         QTest.qWait(40)
         return channel
 
+    def test_filters_follow_selected_feed(self):
+        other = self.add_other()
+        for feed in (self.channel, other):
+            saved, read, _ = self.db.headlines(feed=feed)
+            self.db.set_flags(dict(saved, seen=True, saved=True))
+            self.db.set_flags(dict(read, seen=True))
+        self.reader.reload()
+        QTest.qWait(50)
+
+        def feeds():
+            return [item["feed"] for item in self.reader.topics.items]
+
+        self.click(f"scope-{self.channel}")
+        self.assertEqual(feeds(), [self.channel] * 3)
+        self.assertEqual(self.reader.view["unread"], 1)
+        self.assertEqual(self.reader.view["totalUnread"], 2)
+        self.click("filter-unread")
+        self.assertEqual(feeds(), [self.channel])
+        self.assertFalse(self.reader.topics.items[0]["seen"])
+        self.assertTrue(self.find(f"scope-{self.channel}").property("highlighted").toBool())
+        self.click("filter-saved")
+        self.assertEqual(feeds(), [self.channel])
+        self.assertTrue(self.reader.topics.items[0]["saved"])
+        self.click("scope-all")
+        self.assertCountEqual(feeds(), [self.channel, other])
+        self.assertTrue(all(item["saved"] for item in self.reader.topics.items))
+        self.click("filter-unread")
+        self.assertCountEqual(feeds(), [self.channel, other])
+        self.click(f"scope-{other}")
+        self.assertEqual(feeds(), [other])
+        self.click("filter-all")
+        self.assertEqual(feeds(), [other] * 3)
+        self.click("filter-saved")
+        self.click("topic-0")
+        self.click("bookmark")
+        self.assertEqual(feeds(), [])
+        self.click("scope-all")
+        self.assertEqual(feeds(), [self.channel])
+
+    def test_filter_menu_marks_selected_feed_only(self):
+        other = self.add_other()
+        self.click(f"scope-{self.channel}")
+        self.click("filter-unread")
+        self.assertTrue(self.menu("filter-unread"))
+        self.assertEqual(self.reader.topics.rowCount(), 0)
+        self.assertEqual(self.reader.view["unread"], 0)
+        self.assertEqual(self.reader.view["totalUnread"], 3)
+        self.assertFalse(self.menu("filter-all"))
+        self.assertEqual([x["feed"] for x in self.db.headlines("unread")], [other] * 3)
+        self.click("scope-all", Qt.RightButton)
+        QTest.qWait(120)
+        self.assertIsNone(self.find("remove-feed"))
+        self.click("mark-read")
+        self.assertFalse(self.db.headlines("unread"))
+
     def test_mark_channel_read(self):
         other = self.add_other()
         self.reader.search("Drugi")
-        self.assertTrue(self.menu(self.channel))
-        self.assertTrue(all(x["seen"] for x in self.db.headlines(self.channel)))
+        self.assertTrue(self.menu(f"scope-{self.channel}"))
+        self.assertTrue(all(x["seen"] for x in self.db.headlines(feed=self.channel)))
         self.assertEqual([x["feed"] for x in self.db.headlines("unread")], [other] * 3)
         self.assertEqual(self.reader.view["unread"], 3)
-        self.assertFalse(self.menu(self.channel))
+        self.assertFalse(self.menu(f"scope-{self.channel}"))
         self.assertEqual(self.reader.topics.rowCount(), 2)
 
     def test_mark_everything_from_all(self):
@@ -705,25 +761,25 @@ class WindowTests(unittest.TestCase):
         self.click("topic-1")
         self.click("bookmark")
         current = self.reader.story["id"]
-        self.assertTrue(self.menu("all"))
+        self.assertTrue(self.menu("filter-all"))
         self.assertFalse(self.db.headlines("unread"))
         self.assertEqual(self.reader.story["id"], current)
         self.assertEqual(self.db.headlines("saved")[0]["id"], current)
-        self.assertFalse(self.menu("all"))
+        self.assertFalse(self.menu("filter-all"))
 
     def test_mark_everything_from_unread(self):
-        self.click("scope-unread")
-        self.menu("unread")
+        self.click("filter-unread")
+        self.menu("filter-unread")
         self.assertFalse(self.db.headlines("unread"))
         self.assertEqual(self.reader.topics.rowCount(), 0)
         self.db.update(self.channel, *parse_feed(RSS, BASE))
         self.assertFalse(self.db.headlines("unread"))
 
     def test_cancel_and_saved_do_not_mark(self):
-        self.click("scope-saved", Qt.RightButton)
+        self.click("filter-saved", Qt.RightButton)
         self.assertIsNone(self.find("mark-read"))
-        self.menu("all", choose=False)
-        self.menu(self.channel, choose=False)
+        self.menu("filter-all", choose=False)
+        self.menu(f"scope-{self.channel}", choose=False)
         self.assertEqual(len(self.db.headlines("unread")), 3)
 
     def test_search_keeps_focus_until_enter(self):
@@ -750,9 +806,9 @@ class WindowTests(unittest.TestCase):
     def test_bookmark_and_search(self):
         self.click("topic-2")
         QTest.keyClick(self.window, Qt.Key_D, Qt.ControlModifier)
-        self.click("scope-saved")
+        self.click("filter-saved")
         self.assertEqual(self.reader.topics.rowCount(), 1)
-        self.click("scope-all")
+        self.click("filter-all")
         QTest.keyClick(self.window, Qt.Key_F, Qt.ControlModifier)
         self.find("search").setProperty("text", QJSValue("ŁÓDŹ"))
         self.assertEqual(self.reader.topics.rowCount(), 1)

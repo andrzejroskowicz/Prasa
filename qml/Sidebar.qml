@@ -25,7 +25,6 @@ Rectangle {
         property string error: ""
         property string url: ""
         objectName: "scope-" + scope
-        width: parent.width
         implicitHeight: Math.max(Kirigami.Units.gridUnit * 2.25, contentItem.implicitHeight + 12)
         leftPadding: Kirigami.Units.largeSpacing * 1.5
         rightPadding: Kirigami.Units.largeSpacing
@@ -55,8 +54,8 @@ Rectangle {
                 }
                 Kirigami.Icon {
                     anchors.fill: parent
-                    visible: !!channel.error
-                    source: "dialog-warning"
+                    visible: channel.scope === "all" || !!channel.error
+                    source: channel.error ? "dialog-warning" : "view-list-details"
                     selected: channel.highlighted
                 }
                 Rectangle {
@@ -131,6 +130,14 @@ Rectangle {
             }
             IconButton { objectName: "add"; action: side.addAction }
         }
+        Channel {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            scope: "all"
+            title: side.reader.i18n("All Feeds")
+            count: side.reader.view.totalUnread
+        }
+        Kirigami.Separator { Layout.fillWidth: true }
         ListView {
             id: feeds
             Layout.fillWidth: true
@@ -183,8 +190,14 @@ Rectangle {
             enabled: context.hasUnread
             onTriggered: side.reader.markRead(context.scope)
         }
-        QQC.MenuSeparator {}
+        QQC.MenuSeparator {
+            visible: context.scope !== "all"
+            height: visible ? implicitHeight : 0
+        }
         QQC.MenuItem {
+            objectName: "remove-feed"
+            visible: context.scope !== "all"
+            height: visible ? implicitHeight : 0
             text: side.reader.i18n("Remove Feed…")
             icon.name: "edit-delete"
             onTriggered: removeDialog.open()

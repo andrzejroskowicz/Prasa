@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Prasa\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 14:43+0100\n"
+"POT-Creation-Date: 2026-12-20 15:13+0100\n"
 "PO-Revision-Date: 2026-12-15 10:00+0100\n"
 "Last-Translator: Prasa contributors\n"
 "Language-Team: Polish\n"
@@ -54,77 +54,69 @@ msgstr "Błąd pobierania"
 msgid "Yesterday"
 msgstr "Wczoraj"
 
-#: prasa.py:228
+#: prasa.py:231
 #, python-brace-format
 msgid "Refreshing… ({count})"
 msgstr "Odświeżanie… ({count})"
 
-#: prasa.py:246
-msgid "All Articles"
-msgstr "Wszystkie artykuły"
+#: prasa.py:248 qml/Sidebar.qml:137
+msgid "All Feeds"
+msgstr "Wszystkie kanały"
 
-#: prasa.py:246 qml/Topics.qml:231
-msgid "Unread"
-msgstr "Nieprzeczytane"
-
-#: prasa.py:247 qml/Topics.qml:236
-msgid "Saved"
-msgstr "Zapisane"
-
-#: prasa.py:314
+#: prasa.py:324
 msgid "Could not open the browser."
 msgstr "Nie udało się otworzyć przeglądarki."
 
-#: prasa.py:370
+#: prasa.py:380
 msgid "This feed is already on the list."
 msgstr "Ten kanał jest już na liście."
 
-#: prasa.py:392
+#: prasa.py:403
 msgid "Choose a local OPML file."
 msgstr "Wybierz lokalny plik OPML."
 
-#: prasa.py:397
+#: prasa.py:408
 #, python-brace-format
 msgid "Could not save the OPML file. {error}"
 msgstr "Nie udało się zapisać OPML. {error}"
 
-#: prasa.py:399
+#: prasa.py:410
 #, python-brace-format
 msgid "Feeds exported: {count}"
 msgstr "Wyeksportowano kanały ({count})."
 
-#: prasa.py:408
+#: prasa.py:419
 msgid "These feeds are already on the list."
 msgstr "Kanały są już na liście."
 
-#: prasa.py:448
+#: prasa.py:460
 msgid "The database is read-only. Quit Prasa and reopen it."
 msgstr "Baza jest tylko do odczytu. Zamknij Prasę i uruchom ją ponownie."
 
-#: prasa.py:449
+#: prasa.py:461
 #, python-brace-format
 msgid "Database error: {error}"
 msgstr "Błąd bazy danych: {error}"
 
-#: prasa.py:483
+#: prasa.py:495
 msgid "Database error"
 msgstr "Błąd bazy danych"
 
-#: prasa.py:487
+#: prasa.py:499
 #, python-brace-format
 msgid "Feed errors ({count})"
 msgstr "Błędy kanałów ({count})"
 
-#: prasa.py:488
+#: prasa.py:500
 #, python-brace-format
 msgid "Refreshed at {time}"
 msgstr "Odświeżono o {time}"
 
-#: prasa.py:499
+#: prasa.py:511
 msgid "Could not load the Kirigami interface."
 msgstr "Nie udało się załadować interfejsu Kirigami."
 
-#: prasa.py:521
+#: prasa.py:533
 #, python-brace-format
 msgid "Could not open the library. {error}"
 msgstr "Nie udało się otworzyć biblioteki. {error}"
@@ -240,7 +232,7 @@ msgstr "Sprawdzanie kanału…"
 msgid "Add"
 msgstr "Dodaj"
 
-#: qml/Main.qml:366 qml/Preferences.qml:114 qml/Sidebar.qml:208
+#: qml/Main.qml:366 qml/Preferences.qml:114 qml/Sidebar.qml:221
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -279,8 +271,7 @@ msgstr "Powiadamiaj o nowych artykułach"
 #: qml/Preferences.qml:86
 msgid "One notification per refresh, only when new articles arrive."
 msgstr ""
-"Jedno powiadomienie po odświeżeniu, tylko gdy pojawią się nowe "
-"artykuły."
+"Jedno powiadomienie po odświeżeniu, tylko gdy pojawią się nowe artykuły."
 
 #: qml/Preferences.qml:89
 msgid "Background activity"
@@ -343,27 +334,27 @@ msgstr "Kliknij tytuł na liście lub użyj strzałek ↑ i ↓."
 msgid "This feed does not include the article text."
 msgstr "Ten kanał nie udostępnia treści artykułu."
 
-#: qml/Sidebar.qml:127
+#: qml/Sidebar.qml:126
 msgid "Feeds"
 msgstr "Kanały"
 
-#: qml/Sidebar.qml:181 qml/Topics.qml:299
+#: qml/Sidebar.qml:188 qml/Topics.qml:299
 msgid "Mark All as Read"
 msgstr "Oznacz wszystkie jako przeczytane"
 
-#: qml/Sidebar.qml:188
+#: qml/Sidebar.qml:201
 msgid "Remove Feed…"
 msgstr "Usuń kanał…"
 
-#: qml/Sidebar.qml:195
+#: qml/Sidebar.qml:208
 msgid "Remove Feed"
 msgstr "Usuń kanał"
 
-#: qml/Sidebar.qml:196
+#: qml/Sidebar.qml:209
 msgid "Remove “%1” and all its articles?"
 msgstr "Usunąć kanał „%1” wraz z jego artykułami?"
 
-#: qml/Sidebar.qml:200
+#: qml/Sidebar.qml:213
 msgid "Remove"
 msgstr "Usuń"
 
@@ -406,6 +397,14 @@ msgstr "Brak artykułów"
 #: qml/Topics.qml:226
 msgid "All"
 msgstr "Wszystkie"
+
+#: qml/Topics.qml:231
+msgid "Unread"
+msgstr "Nieprzeczytane"
+
+#: qml/Topics.qml:236
+msgid "Saved"
+msgstr "Zapisane"
 
 #: po/Prasa.desktop.in:4
 msgid "RSS Reader"

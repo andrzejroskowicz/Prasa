@@ -209,8 +209,8 @@ Rectangle {
                     if (v.query) return pane.reader.i18n("No matching titles")
                     if (pane.reader.busy) return pane.reader.i18n("Fetching articles…")
                     if (v.error) return pane.reader.i18n("Refresh failed")
-                    if (v.scope === "unread") return pane.reader.i18n("All caught up")
-                    if (v.scope === "saved") return pane.reader.i18n("No saved articles")
+                    if (v.filter === "unread") return pane.reader.i18n("All caught up")
+                    if (v.filter === "saved") return pane.reader.i18n("No saved articles")
                     return pane.reader.i18n("No articles")
                 }
                 explanation: pane.reader.view.error
@@ -222,17 +222,17 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 0
             FilterButton {
-                scope: "all"
+                value: "all"
                 text: pane.reader.i18n("All")
                 icon.name: "view-list-details"
             }
             FilterButton {
-                scope: "unread"
+                value: "unread"
                 text: pane.reader.i18n("Unread")
                 icon.name: "mail-unread"
             }
             FilterButton {
-                scope: "saved"
+                value: "saved"
                 text: pane.reader.i18n("Saved")
                 icon.name: "bookmarks"
             }
@@ -241,9 +241,9 @@ Rectangle {
 
     component FilterButton: QQC.ToolButton {
         id: filter
-        required property string scope
-        readonly property bool active: pane.reader.view.scope === scope
-        objectName: "scope-" + scope
+        required property string value
+        readonly property bool active: pane.reader.view.filter === value
+        objectName: "filter-" + value
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.preferredWidth: Math.max(70, implicitWidth)
@@ -263,11 +263,11 @@ Rectangle {
         }
         Accessible.selected: active
         onClicked: {
-            pane.reader.changeScope(scope)
+            pane.reader.changeFilter(value)
             pane.focusList()
         }
         Rectangle {
-            visible: filter.scope === "unread" && pane.reader.view.unread > 0
+            visible: filter.value === "unread" && pane.reader.view.unread > 0
             anchors.left: parent.horizontalCenter
             anchors.leftMargin: Kirigami.Units.iconSizes.small / 2
             y: Kirigami.Units.smallSpacing
@@ -284,7 +284,7 @@ Rectangle {
             }
         }
         function showContext() {
-            if (scope !== "saved") markMenu.popup(filter)
+            if (value !== "saved") markMenu.popup(filter)
         }
         onPressAndHold: showContext()
         TapHandler {
@@ -299,7 +299,7 @@ Rectangle {
             text: pane.reader.i18n("Mark All as Read")
             icon.name: "mail-mark-read"
             enabled: pane.reader.view.unread > 0
-            onTriggered: pane.reader.markRead("all")
+            onTriggered: pane.reader.markRead(pane.reader.view.scope)
         }
     }
 }

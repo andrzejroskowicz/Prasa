@@ -78,14 +78,18 @@ class Library:
             LEFT JOIN articles ON feed=feeds.id AND seen=0
             GROUP BY feeds.id ORDER BY name COLLATE NOCASE""").fetchall()
 
-    def headlines(self, scope, keep=None):
-        where, args = "", ()
-        if scope == "unread":
-            where, args = "WHERE seen=0 OR articles.id=?", (keep,)
-        elif scope == "saved":
-            where = "WHERE saved=1"
-        elif isinstance(scope, int):
-            where, args = "WHERE feed=?", (scope,)
+    def headlines(self, article_filter="all", *, feed=None, keep=None):
+        conditions, args = [], []
+        if feed is not None:
+            conditions.append("feed=?")
+            args.append(feed)
+        if article_filter == "unread":
+            # A periodic refresh can keep the open article, but only in its feed.
+            conditions.append("(seen=0 OR articles.id=?)")
+            args.append(keep)
+        elif article_filter == "saved":
+            conditions.append("saved=1")
+        where = "WHERE " + " AND ".join(conditions) if conditions else ""
         return [dict(row) for row in self.db.execute(f"""
             SELECT articles.id,feed,name,title,published,seen,saved FROM articles
             JOIN feeds ON feeds.id=feed {where}

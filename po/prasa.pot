@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Prasa stable\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 14:43+0100\n"
+"POT-Creation-Date: 2026-12-20 15:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -57,77 +57,69 @@ msgstr ""
 msgid "Yesterday"
 msgstr ""
 
-#: prasa.py:228
+#: prasa.py:231
 #, python-brace-format
 msgid "Refreshing… ({count})"
 msgstr ""
 
-#: prasa.py:246
-msgid "All Articles"
+#: prasa.py:248 qml/Sidebar.qml:137
+msgid "All Feeds"
 msgstr ""
 
-#: prasa.py:246 qml/Topics.qml:231
-msgid "Unread"
-msgstr ""
-
-#: prasa.py:247 qml/Topics.qml:236
-msgid "Saved"
-msgstr ""
-
-#: prasa.py:314
+#: prasa.py:324
 msgid "Could not open the browser."
 msgstr ""
 
-#: prasa.py:370
+#: prasa.py:380
 msgid "This feed is already on the list."
 msgstr ""
 
-#: prasa.py:392
+#: prasa.py:403
 msgid "Choose a local OPML file."
 msgstr ""
 
-#: prasa.py:397
+#: prasa.py:408
 #, python-brace-format
 msgid "Could not save the OPML file. {error}"
 msgstr ""
 
-#: prasa.py:399
+#: prasa.py:410
 #, python-brace-format
 msgid "Feeds exported: {count}"
 msgstr ""
 
-#: prasa.py:408
+#: prasa.py:419
 msgid "These feeds are already on the list."
 msgstr ""
 
-#: prasa.py:448
+#: prasa.py:460
 msgid "The database is read-only. Quit Prasa and reopen it."
 msgstr ""
 
-#: prasa.py:449
+#: prasa.py:461
 #, python-brace-format
 msgid "Database error: {error}"
 msgstr ""
 
-#: prasa.py:483
+#: prasa.py:495
 msgid "Database error"
 msgstr ""
 
-#: prasa.py:487
+#: prasa.py:499
 #, python-brace-format
 msgid "Feed errors ({count})"
 msgstr ""
 
-#: prasa.py:488
+#: prasa.py:500
 #, python-brace-format
 msgid "Refreshed at {time}"
 msgstr ""
 
-#: prasa.py:499
+#: prasa.py:511
 msgid "Could not load the Kirigami interface."
 msgstr ""
 
-#: prasa.py:521
+#: prasa.py:533
 #, python-brace-format
 msgid "Could not open the library. {error}"
 msgstr ""
@@ -243,7 +235,7 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: qml/Main.qml:366 qml/Preferences.qml:114 qml/Sidebar.qml:208
+#: qml/Main.qml:366 qml/Preferences.qml:114 qml/Sidebar.qml:221
 msgid "Cancel"
 msgstr ""
 
@@ -340,27 +332,27 @@ msgstr ""
 msgid "This feed does not include the article text."
 msgstr ""
 
-#: qml/Sidebar.qml:127
+#: qml/Sidebar.qml:126
 msgid "Feeds"
 msgstr ""
 
-#: qml/Sidebar.qml:181 qml/Topics.qml:299
+#: qml/Sidebar.qml:188 qml/Topics.qml:299
 msgid "Mark All as Read"
 msgstr ""
 
-#: qml/Sidebar.qml:188
+#: qml/Sidebar.qml:201
 msgid "Remove Feed…"
 msgstr ""
 
-#: qml/Sidebar.qml:195
+#: qml/Sidebar.qml:208
 msgid "Remove Feed"
 msgstr ""
 
-#: qml/Sidebar.qml:196
+#: qml/Sidebar.qml:209
 msgid "Remove “%1” and all its articles?"
 msgstr ""
 
-#: qml/Sidebar.qml:200
+#: qml/Sidebar.qml:213
 msgid "Remove"
 msgstr ""
 
@@ -402,6 +394,14 @@ msgstr ""
 
 #: qml/Topics.qml:226
 msgid "All"
+msgstr ""
+
+#: qml/Topics.qml:231
+msgid "Unread"
+msgstr ""
+
+#: qml/Topics.qml:236
+msgid "Saved"
 msgstr ""
 
 #: po/Prasa.desktop.in:4
