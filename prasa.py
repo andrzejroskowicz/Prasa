@@ -23,6 +23,7 @@ from favicons import IconCache
 from library import Library
 
 ROOT = Path(__file__).resolve().parent
+REFRESH_MINUTES = (5, 15, 30, 60, 120)
 
 
 class Results(QObject):
@@ -137,7 +138,6 @@ class Reader(QObject):
         self.refresh_problem = ""
         self.settings = QSettings()
         self.timer = QTimer(self)
-        self.timer.setInterval(15 * 60 * 1000)
         self.timer.timeout.connect(self.refresh_periodically)
         self.periodic = False
         self.session = None
@@ -148,13 +148,21 @@ class Reader(QObject):
     @Property("QVariantMap", notify=optionsChanged)
     def options(self):
         defaults = {"automatic": True, "startup": True, "notifications": False, "background": False}
-        return {key: self.settings.value("reader/" + key, default, type=bool)
-                for key, default in defaults.items()}
+        values = {key: self.settings.value("reader/" + key, default, type=bool)
+                  for key, default in defaults.items()}
+        minutes = self.settings.value("reader/interval", 15, type=int)
+        values["interval"] = minutes if minutes in REFRESH_MINUTES else 15
+        return values
 
-    @Slot(bool, bool, bool, bool)
-    def setOptions(self, automatic, startup, notifications, background):
-        options = dict(automatic=automatic or notifications, startup=startup,
-                       notifications=notifications, background=background or notifications)
+    @Property("QVariantList", constant=True)
+    def intervals(self):
+        return list(REFRESH_MINUTES)
+
+    @Slot(bool, bool, bool, bool, int)
+    def setOptions(self, automatic, startup, notifications, background, interval=15):
+        options = dict(automatic=automatic, startup=startup,
+                       notifications=notifications, background=background,
+                       interval=interval if interval in REFRESH_MINUTES else 15)
         for key, value in options.items():
             self.settings.setValue("reader/" + key, value)
         self.settings.sync()
@@ -162,8 +170,9 @@ class Reader(QObject):
         self.schedule()
 
     def schedule(self):
-        if self.options["automatic"]:
-            self.timer.start()
+        options = self.options
+        if options["automatic"]:
+            self.timer.start(options["interval"] * 60_000)
         else:
             self.timer.stop()
 

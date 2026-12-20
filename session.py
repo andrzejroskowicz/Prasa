@@ -222,14 +222,15 @@ class Session(QObject):
 
     def denied(self):
         opts = self.reader.options
-        self.reader.setOptions(opts["automatic"], opts["startup"], False, False)
+        self.reader.setOptions(opts["automatic"], opts["startup"], opts["notifications"],
+                               False, opts["interval"])
         QTimer.singleShot(0, lambda: self.reader.message.emit(
             _("Prasa cannot run in the background. Check its permissions.")))
 
     def enable_tray(self):
         self.allowed = True
-        icon = APP_ID if FLATPAK else str(Path(__file__).with_name("Prasa.png"))
-        self.tray = Tray(self, APP_ID, icon)
+        # Plasma resolves the symbolic icon in the panel’s own color scheme.
+        self.tray = Tray(self, APP_ID, "rss-symbolic")
         self.menu = QMenu()
         self.actions = {SHOW: self.Show, REFRESH: self.reader.refresh, QUIT: self.quit}
         for key, entry in ACTIONS.items():
@@ -266,7 +267,7 @@ class Session(QObject):
             self.tray.register()
 
     def notify(self, count, channels):
-        if not self.allowed:
+        if not self.reader.options["notifications"]:
             return
         summary = _("New articles: {count} • Feeds: {channels}").format(count=count, channels=channels)
         data = {"title": "Prasa", "body": summary}

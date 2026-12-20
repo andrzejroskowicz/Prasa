@@ -5,7 +5,6 @@ import org.kde.kirigami as Kirigami
 Rectangle {
     id: bar
     property string title
-    property bool logo: false
     property var leadingAction: null
     default property alias buttons: row.data
     Layout.fillWidth: true
@@ -26,18 +25,10 @@ Rectangle {
             visible: !!bar.leadingAction
             action: bar.leadingAction
         }
-        Image {
-            visible: bar.logo
-            source: "../Prasa.png"
-            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-            Layout.preferredWidth: Layout.preferredHeight
-            Layout.rightMargin: Kirigami.Units.smallSpacing
-            mipmap: true
-        }
         Kirigami.Heading {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            level: bar.logo ? 2 : 3
+            level: 3
             text: bar.title
             textFormat: Text.PlainText
             elide: Text.ElideRight

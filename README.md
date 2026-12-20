@@ -38,18 +38,6 @@ The installer is `Prasa.flatpak` in the project root.
 
 [GitHub Actions](https://github.com/andrzejroskowicz/Prasa/actions/workflows/flatpak.yml) tests and builds both packages on every push to `main` and on manual runs. These builds are available as workflow artifacts.
 
-To publish a release, tag the commit you want to ship and push the new tag. Use the format `vMAJOR.MINOR.PATCH`, for example `v1.1.0`.
-
-```sh
-git tag v1.1.0
-git push origin v1.1.0
-```
-
-Once the tests and package checks pass, GitHub publishes the release with generated notes and two downloads.
-
-- `Prasa.flatpak` is the installer for Linux x86-64.
-- `Prasa-linux-x86_64.tar.gz` contains the same executable, desktop entry and icon for FlatPark and other Linux packagers.
-
 ## Translations
 
 Prasa follows your system language and falls back to English. To add a language, [create a gettext PO file](po/README.md) from [the translation template](po/prasa.pot).

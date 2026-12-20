@@ -45,6 +45,7 @@ async def check_menu(command):
                 item = await bus.introspect(address, path)
                 obj = bus.get_proxy_object(address, path, item)
                 tray = obj.get_interface("org.kde.StatusNotifierItem")
+                assert await tray.get_icon_name() == "rss-symbolic"
                 menu_path = await tray.get_menu()
                 menu = bus.get_proxy_object(address, menu_path, await bus.introspect(address, menu_path))
                 actions = menu.get_interface("com.canonical.dbusmenu")

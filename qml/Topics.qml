@@ -9,9 +9,9 @@ Rectangle {
     required property var reader
     required property var sidebarAction
     required property var refreshAction
-    required property var settingsAction
+    required property var appMenu
     property bool showRefresh
-    property bool showSettings
+    property bool showMenu
     signal opened()
     readonly property var icons: reader.icons
     Kirigami.Theme.colorSet: Kirigami.Theme.View
@@ -54,7 +54,7 @@ Rectangle {
             title: pane.reader.view.title
             leadingAction: pane.sidebarAction
             IconButton { visible: pane.showRefresh; action: pane.refreshAction }
-            IconButton { visible: pane.showSettings; action: pane.settingsAction }
+            MenuButton { visible: pane.showMenu; menu: pane.appMenu; reader: pane.reader }
             IconButton {
                 text: pane.reader.i18n("Search titles (Ctrl+F)")
                 icon.name: "edit-find"
@@ -216,6 +216,90 @@ Rectangle {
                 explanation: pane.reader.view.error
                 helpfulAction: pane.reader.view.empty && pane.showRefresh ? pane.sidebarAction : null
             }
+        }
+        Kirigami.Separator { Layout.fillWidth: true }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            FilterButton {
+                scope: "all"
+                text: pane.reader.i18n("All")
+                icon.name: "view-list-details"
+            }
+            FilterButton {
+                scope: "unread"
+                text: pane.reader.i18n("Unread")
+                icon.name: "mail-unread"
+            }
+            FilterButton {
+                scope: "saved"
+                text: pane.reader.i18n("Saved")
+                icon.name: "bookmarks"
+            }
+        }
+    }
+
+    component FilterButton: QQC.ToolButton {
+        id: filter
+        required property string scope
+        readonly property bool active: pane.reader.view.scope === scope
+        objectName: "scope-" + scope
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: Math.max(70, implicitWidth)
+        display: QQC.AbstractButton.TextUnderIcon
+        font: Kirigami.Theme.smallFont
+        icon.width: Kirigami.Units.iconSizes.smallMedium
+        icon.height: Kirigami.Units.iconSizes.smallMedium
+        Rectangle {
+            anchors.fill: parent
+            visible: filter.active
+            color: Qt.alpha(Kirigami.Theme.highlightColor, 0.13)
+            Rectangle {
+                width: parent.width
+                height: 2
+                color: Kirigami.Theme.highlightColor
+            }
+        }
+        Accessible.selected: active
+        onClicked: {
+            pane.reader.changeScope(scope)
+            pane.focusList()
+        }
+        Rectangle {
+            visible: filter.scope === "unread" && pane.reader.view.unread > 0
+            anchors.left: parent.horizontalCenter
+            anchors.leftMargin: Kirigami.Units.iconSizes.small / 2
+            y: Kirigami.Units.smallSpacing
+            width: Math.max(height, badge.implicitWidth + Kirigami.Units.smallSpacing * 2)
+            height: badge.implicitHeight + 2
+            radius: height / 2
+            color: Kirigami.Theme.highlightColor
+            QQC.Label {
+                id: badge
+                anchors.centerIn: parent
+                text: pane.reader.view.unread > 99 ? "99+" : pane.reader.view.unread
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.highlightedTextColor
+            }
+        }
+        function showContext() {
+            if (scope !== "saved") markMenu.popup(filter)
+        }
+        onPressAndHold: showContext()
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: filter.showContext()
+        }
+    }
+    QQC.Menu {
+        id: markMenu
+        QQC.MenuItem {
+            objectName: "mark-read"
+            text: pane.reader.i18n("Mark All as Read")
+            icon.name: "mail-mark-read"
+            enabled: pane.reader.view.unread > 0
+            onTriggered: pane.reader.markRead("all")
         }
     }
 }

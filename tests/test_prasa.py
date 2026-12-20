@@ -11,7 +11,7 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QUrl
-from PySide6.QtGui import QImage, QWheelEvent, QWindow
+from PySide6.QtGui import QIcon, QImage, QWheelEvent, QWindow
 from PySide6.QtQml import QJSValue
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -92,6 +92,17 @@ class DataTests(unittest.TestCase):
         for broken in (b"<opml/>", b"<rss/>", b"<"):
             with self.assertRaises(ValueError):
                 subscriptions(broken)
+
+    def test_svg_favicon(self):
+        data = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 300">
+            <defs><linearGradient id="a"><stop stop-color="#f00"/></linearGradient></defs>
+            <path fill="url(#a)" d="M0 0h375v300H0z"/></svg>"""
+        image = read_icon(data)
+        self.assertEqual((image.width(), image.height()), (64, 51))
+        self.assertEqual(image.pixelColor(20, 20).name(), "#ff0000")
+        for extra in (b'<image href="file:///tmp/test"/>', b'<use href="https://example.org"/>',
+                      b'<script/>', b'<animate/>'):
+            self.assertIsNone(read_icon(data.replace(b"</svg>", extra + b"</svg>")))
 
     def test_atom_icon(self):
         icons = []
@@ -246,18 +257,22 @@ class WindowTests(unittest.TestCase):
     def test_settings_and_timer(self):
         reader = self.reader
         self.assertEqual(reader.options, dict(automatic=True, startup=True,
-                                             notifications=False, background=False))
+                                             notifications=False, background=False, interval=15))
         reader.setOptions(False, False, False, False)
         with patch.object(reader.pool, "start") as start:
             reader.start()
             self.assertFalse(reader.timer.isActive())
             start.assert_not_called()
             reader.setOptions(False, False, True, False)
-            self.assertTrue(reader.timer.isActive())
-            self.assertEqual(reader.timer.interval(), 900000)
-            self.assertTrue(reader.options["background"])
-            self.assertTrue(reader.options["automatic"])
+            self.assertFalse(reader.timer.isActive())
+            self.assertFalse(reader.options["background"])
+            self.assertFalse(reader.options["automatic"])
             self.assertTrue(Reader(self.db).options["notifications"])
+            for minutes in (5, 15, 30, 60, 120):
+                reader.setOptions(True, False, True, False, minutes)
+                self.assertTrue(reader.timer.isActive())
+                self.assertEqual(reader.timer.interval(), minutes * 60_000)
+                self.assertEqual(Reader(self.db).options["interval"], minutes)
             reader.timer.timeout.emit()
             reader.timer.timeout.emit()
             reader.refresh()
@@ -350,15 +365,37 @@ class WindowTests(unittest.TestCase):
             self.assertEqual(notices, [(3, 2)])
 
     def test_settings_cancel(self):
+        self.click("app-menu")
+        QTest.qWait(200)
         self.click("settings")
         QTest.qWait(300)
+        interval = self.find("interval")
+        self.assertEqual(interval.property("currentIndex").toInt(), 2)
+        interval.setProperty("currentIndex", QJSValue(0))
         self.click("notifications")
-        for key in ("automatic", "background"):
-            self.assertTrue(self.find(key).property("checked").toBool())
-            self.assertFalse(self.find(key).property("enabled").toBool())
+        self.assertFalse(self.find("background").property("checked").toBool())
+        self.assertTrue(self.find("background").property("enabled").toBool())
+        self.assertEqual(interval.property("currentIndex").toInt(), 0)
+        self.assertTrue(interval.property("enabled").toBool())
         QTest.keyClick(self.window, Qt.Key_Escape)
         QTest.qWait(250)
         self.assertFalse(self.reader.options["notifications"])
+        self.assertTrue(self.reader.options["automatic"])
+
+    def test_menu_with_hidden_sidebar(self):
+        QTest.keyClick(self.window, Qt.Key_F9)
+        QTest.qWait(100)
+        self.assertIsNone(self.find("channels"))
+        self.click("app-menu")
+        QTest.qWait(200)
+        self.assertIsNotNone(self.find("import"))
+        self.assertIsNotNone(self.find("export"))
+        self.click("about")
+        QTest.qWait(300)
+        self.assertIsNotNone(self.find("project-page"))
+        QTest.keyClick(self.window, Qt.Key_Escape)
+        QTest.qWait(250)
+        QTest.keyClick(self.window, Qt.Key_F9)
 
     def test_responsive_navigation(self):
         size = self.window.size()
@@ -384,6 +421,9 @@ class WindowTests(unittest.TestCase):
             QTest.qWait(100)
             self.click("leading-" + translate("All Articles"))
             QTest.qWait(350)
+            self.click("scope-" + str(self.channel))
+            QTest.qWait(350)
+            self.assertEqual(self.reader.scope, str(self.channel))
             self.click("scope-unread")
             QTest.qWait(350)
             self.assertEqual(self.reader.scope, "unread")
@@ -518,6 +558,28 @@ class WindowTests(unittest.TestCase):
             self.app.setProperty("KDE_COLOR_SCHEME_PATH", "")
             self.app.setPalette(palette)
 
+    def test_symbolic_tray_icon(self):
+        palette, theme = self.app.palette(), QIcon.themeName()
+        path = Path(self.folder.name) / "tray.colors"
+        try:
+            for name, bg, fg, dark in (("breeze", "239,240,241", "35,38,41", False),
+                                       ("breeze-dark", "35,38,41", "239,240,241", True)):
+                path.write_text(f"[Colors:Window]\nBackgroundNormal={bg}\nForegroundNormal={fg}\n"
+                                f"[Icons]\nTheme={name}\n")
+                apply_colors(self.app, path, refresh=True)
+                QTest.qWait(120)
+                image = QIcon.fromTheme("rss-symbolic").pixmap(22).toImage()
+                self.assertFalse(image.isNull())
+                pixels = [image.pixelColor(x, y) for x in range(image.width())
+                          for y in range(image.height()) if image.pixelColor(x, y).alpha() > 200]
+                self.assertTrue(pixels)
+                level = sum(color.lightnessF() for color in pixels) / len(pixels)
+                self.assertGreater(level if dark else 1 - level, 0.6)
+        finally:
+            self.app.setProperty("KDE_COLOR_SCHEME_PATH", "")
+            self.app.setPalette(palette)
+            QIcon.setThemeName(theme)
+
     def test_active_header(self):
         path = Path(self.folder.name) / "headers.colors"
         other = QWindow()
@@ -550,7 +612,7 @@ class WindowTests(unittest.TestCase):
         self.reader.exportOpml(QUrl.fromLocalFile(str(path)))
         self.assertEqual(subscriptions(path.read_bytes()), {BASE: "Gazeta", url: title})
         self.assertEqual(self.reader.unread, 3)
-        self.assertIsNotNone(self.find("export"))
+        self.assertIsNone(self.find("export"))
 
     def test_icon_discovery_and_cache(self):
         requests = []
@@ -614,11 +676,11 @@ class WindowTests(unittest.TestCase):
         action = self.find("mark-read")
         self.assertIsNotNone(action)
         self.assertEqual(action.property("text").toString(), translate("Mark All as Read"))
-        if choose and action.property("enabled").toBool():
+        enabled = action.property("enabled").toBool()
+        if choose and enabled:
             self.click("mark-read")
         else:
             QTest.keyClick(self.window, Qt.Key_Escape)
-        enabled = action.property("enabled").toBool()
         QTest.qWait(150)
         return enabled
 

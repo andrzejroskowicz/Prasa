@@ -9,9 +9,7 @@ Rectangle {
     required property var reader
     required property var addAction
     required property var refreshAction
-    required property var importAction
-    required property var exportAction
-    required property var settingsAction
+    required property var appMenu
     readonly property var icons: reader.icons
     signal chosen()
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -22,7 +20,6 @@ Rectangle {
         id: channel
         required property string scope
         required property string title
-        required property string glyph
         property int count: 0
         property string favicon: ""
         property string error: ""
@@ -58,8 +55,8 @@ Rectangle {
                 }
                 Kirigami.Icon {
                     anchors.fill: parent
-                    visible: !favicon.visible && (!!channel.error || !channel.url)
-                    source: channel.error ? "dialog-warning" : channel.glyph
+                    visible: !!channel.error
+                    source: "dialog-warning"
                     selected: channel.highlighted
                 }
                 Rectangle {
@@ -101,10 +98,9 @@ Rectangle {
             }
         }
         function showContext(position) {
-            if (scope === "saved") return
             context.scope = scope
             context.feedTitle = title
-            context.hasUnread = scope === "all" ? side.reader.view.unread > 0 : count > 0
+            context.hasUnread = count > 0
             context.popup(channel, position)
         }
         onPressAndHold: showContext(Qt.point(width / 2, height / 2))
@@ -119,16 +115,8 @@ Rectangle {
         spacing: 0
         PaneHeader {
             title: "Prasa"
-            logo: true
             IconButton { objectName: "refresh"; action: side.refreshAction }
-            IconButton { objectName: "settings"; action: side.settingsAction }
-        }
-        Column {
-            Layout.topMargin: Kirigami.Units.smallSpacing
-            Layout.fillWidth: true
-            Channel { scope: "all"; title: side.reader.i18n("All Articles"); glyph: "view-list-details" }
-            Channel { scope: "unread"; title: side.reader.i18n("Unread"); glyph: "mail-unread"; count: side.reader.view.unread }
-            Channel { scope: "saved"; title: side.reader.i18n("Saved"); glyph: "bookmarks" }
+            MenuButton { menu: side.appMenu; reader: side.reader }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -160,7 +148,6 @@ Rectangle {
                 count: entry.unread
                 error: entry.error
                 url: entry.url
-                glyph: "view-pim-news"
                 favicon: side.icons[scope] || ""
             }
         }
@@ -182,44 +169,6 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
             }
         }
-        Kirigami.Separator { Layout.fillWidth: true }
-        Kirigami.Heading {
-            visible: files.compact && side.height > 420
-            text: "OPML"
-            level: 4
-            font.weight: Font.DemiBold
-            Layout.leftMargin: Kirigami.Units.largeSpacing * 1.5
-            Layout.topMargin: Kirigami.Units.largeSpacing
-        }
-        RowLayout {
-            id: files
-            readonly property real buttonWidth: (side.width - 2 * Kirigami.Units.largeSpacing - spacing) / 2
-            readonly property bool compact: buttonWidth < labelSize.advanceWidth + 12
-            Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
-            spacing: Kirigami.Units.smallSpacing
-            TextMetrics {
-                id: labelSize
-                text: side.exportAction.text
-                font: Kirigami.Theme.smallFont
-            }
-            component FileButton: QQC.Button {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: 1
-                required property string shortText
-                text: files.compact ? shortText : action.text
-                Accessible.name: action.text
-                display: files.buttonWidth >= labelSize.advanceWidth + (files.compact ? -6 : 40)
-                         ? QQC.AbstractButton.TextBesideIcon : QQC.AbstractButton.TextOnly
-                font: Kirigami.Theme.smallFont
-                QQC.ToolTip.visible: hovered
-                QQC.ToolTip.text: action.text + " (" + action.shortcut + ")"
-                QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
-            }
-            FileButton { objectName: "import"; action: side.importAction; shortText: side.reader.i18n("Import") }
-            FileButton { objectName: "export"; action: side.exportAction; shortText: side.reader.i18n("Export") }
-        }
     }
     QQC.Menu {
         id: context
@@ -227,7 +176,6 @@ Rectangle {
         property string scope
         property string feedTitle
         property bool hasUnread
-        readonly property bool singleFeed: Number(scope) > 0
         QQC.MenuItem {
             objectName: "mark-read"
             text: side.reader.i18n("Mark All as Read")
@@ -235,12 +183,10 @@ Rectangle {
             enabled: context.hasUnread
             onTriggered: side.reader.markRead(context.scope)
         }
-        QQC.MenuSeparator { visible: context.singleFeed; height: visible ? implicitHeight : 0 }
+        QQC.MenuSeparator {}
         QQC.MenuItem {
             text: side.reader.i18n("Remove Feed…")
             icon.name: "edit-delete"
-            visible: context.singleFeed
-            height: visible ? implicitHeight : 0
             onTriggered: removeDialog.open()
         }
     }

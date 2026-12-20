@@ -2,6 +2,7 @@
 
 import hashlib
 import time
+import xml.etree.ElementTree as ET
 from threading import Event
 from html.parser import HTMLParser
 from pathlib import Path
@@ -11,7 +12,8 @@ from urllib.request import Request, build_opener
 
 from PySide6.QtCore import (QBuffer, QIODevice, QObject, QRunnable, QSaveFile,
                             QStandardPaths, QThreadPool, Qt, QUrl, Signal, Slot)
-from PySide6.QtGui import QImageReader
+from PySide6.QtGui import QImage, QImageReader, QPainter
+from PySide6.QtSvg import QSvgRenderer, QtSvg
 
 from feeds import WebRedirects, web_url
 
@@ -56,9 +58,46 @@ def candidates(site, icon, logo, stopping):
         yield logo
 
 
+def read_svg_icon(data):
+    # Only static, self-contained artwork. Never let an icon load another file.
+    if b"<!DOCTYPE" in data or b"<!ENTITY" in data or b"\0" in data:
+        return None
+    try:
+        root = ET.fromstring(data)
+    except (ET.ParseError, ValueError, LookupError):
+        return None
+    if root.tag.split("}")[-1] != "svg":
+        return None
+    shapes = {"svg", "g", "path", "circle", "ellipse", "rect", "line", "polygon",
+              "polyline", "defs", "linearGradient", "radialGradient", "stop",
+              "title", "desc", "clipPath"}
+    for node in root.iter():
+        if node.tag.split("}")[-1] not in shapes:
+            return None
+        for key, value in node.attrib.items():
+            if key.split("}")[-1] == "href" and not value.startswith("#"):
+                return None
+
+    renderer = QSvgRenderer()
+    renderer.setOptions(QtSvg.Option.Tiny12FeaturesOnly)
+    if not renderer.load(data) or renderer.viewBoxF().isEmpty():
+        return None
+    size = renderer.viewBoxF().size()
+    size.scale(64, 64, Qt.KeepAspectRatio)
+    if size.toSize().isEmpty():
+        return None
+    image = QImage(size.toSize(), QImage.Format_ARGB32_Premultiplied)
+    image.fill(Qt.transparent)
+    with QPainter(image) as painter:
+        renderer.render(painter)
+    return image
+
+
 def read_icon(data):
     if len(data) > MAX_ICON:
         return None
+    if data.lstrip().startswith((b"<", b"\xef\xbb\xbf")):
+        return read_svg_icon(data)
     buffer = QBuffer()
     buffer.setData(data)
     buffer.open(QIODevice.ReadOnly)
@@ -116,7 +155,7 @@ class IconFetch(QRunnable):
         finally:
             if not success and not self.stopping.is_set():
                 try:
-                    self.path.with_suffix(".skip").touch()
+                    self.path.with_suffix(".v2.skip").touch()
                 except OSError:
                     pass
             self.finished.emit(self.feed, success)
@@ -156,7 +195,7 @@ class IconCache(QObject):
         path = self.path(url)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            for cached, lifetime in ((path, 7 * DAY), (path.with_suffix(".skip"), DAY)):
+            for cached, lifetime in ((path, 7 * DAY), (path.with_suffix(".v2.skip"), DAY)):
                 if cached.exists() and time.time() - cached.stat().st_mtime < lifetime:
                     return
         except OSError:

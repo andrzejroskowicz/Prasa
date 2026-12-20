@@ -74,7 +74,10 @@ Kirigami.ApplicationWindow {
         icon.name: "document-export"
         shortcut: "Ctrl+Shift+S"
         enabled: !root.reader.view.empty
-        onTriggered: saveOpml.open()
+        onTriggered: {
+            drawer.close()
+            saveOpml.open()
+        }
     }
     Kirigami.Action {
         id: reloadAction
@@ -97,7 +100,7 @@ Kirigami.ApplicationWindow {
     Kirigami.Action {
         id: sidebarCommand
         text: root.docked ? root.reader.i18n("Hide Feeds") : root.reader.i18n("Show Feeds")
-        icon.name: root.docked ? "sidebar-collapse-left" : "application-menu"
+        icon.name: root.docked ? "sidebar-collapse-left" : "sidebar-expand-left"
         shortcut: "F9"
         onTriggered: {
             if (root.compact)
@@ -133,6 +136,47 @@ Kirigami.ApplicationWindow {
     Shortcut { sequence: "Ctrl+F"; onActivated: { root.showList(); topics.find() } }
     Shortcut { sequence: "Ctrl+D"; onActivated: root.reader.toggleSaved() }
 
+    readonly property QQC.Menu mainMenu: QQC.Menu {
+        QQC.MenuItem { objectName: "import"; action: opmlAction }
+        QQC.MenuItem { objectName: "export"; action: exportOpmlAction }
+        QQC.MenuSeparator {}
+        QQC.MenuItem { objectName: "settings"; action: settingsCommand }
+        QQC.MenuItem {
+            objectName: "about"
+            text: root.reader.i18n("About Prasa")
+            icon.name: "help-about"
+            onTriggered: {
+                drawer.close()
+                about.open()
+            }
+        }
+    }
+    Kirigami.PromptDialog {
+        id: about
+        title: root.reader.i18n("About Prasa")
+        standardButtons: Kirigami.Dialog.Close
+        preferredWidth: Kirigami.Units.gridUnit * 22
+        Image {
+            source: "../Prasa.png"
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredHeight: Kirigami.Units.iconSizes.huge
+            Layout.preferredWidth: Layout.preferredHeight
+            mipmap: true
+        }
+        QQC.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            text: root.reader.i18n("A lightweight RSS and Atom reader for KDE Plasma, built with Qt and Kirigami.")
+        }
+        QQC.Button {
+            objectName: "project-page"
+            Layout.alignment: Qt.AlignHCenter
+            icon.name: "internet-web-browser"
+            text: root.reader.i18n("Prasa on GitHub")
+            onClicked: root.reader.openLink("https://github.com/andrzejroskowicz/Prasa")
+        }
+    }
     Preferences {
         id: options
         reader: root.reader
@@ -145,9 +189,7 @@ Kirigami.ApplicationWindow {
             reader: root.reader
             addAction: addFeedAction
             refreshAction: reloadAction
-            importAction: opmlAction
-            exportAction: exportOpmlAction
-            settingsAction: settingsCommand
+            appMenu: root.mainMenu
             onChosen: root.showList()
         }
     }
@@ -194,8 +236,8 @@ Kirigami.ApplicationWindow {
                 sidebarAction: sidebarCommand
                 refreshAction: reloadAction
                 showRefresh: !root.docked
-                settingsAction: settingsCommand
-                showSettings: !root.docked && !root.compact
+                appMenu: root.mainMenu
+                showMenu: !root.docked && !root.compact
                 onOpened: root.reading = true
                 QQC.SplitView.fillWidth: root.single
                 QQC.SplitView.preferredWidth: 365
